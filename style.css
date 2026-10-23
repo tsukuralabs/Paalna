@@ -1,0 +1,35 @@
+body {
+  margin-top: 40px;
+  margin-left: 40px;
+  margin-right: 40px;
+}
+
+@media (min-width: 576px) {
+  /* body::before {
+    content: "SM";
+  } */
+}
+
+@media (min-width: 768px) {
+  /* body::before {
+    content: "MD";
+  } */
+}
+
+@media (min-width: 992px) {
+  /* body::before {
+    content: "LG";
+  } */
+}
+
+@media (min-width: 1200px) {
+  /* body::before {
+    content: "XL";
+  } */
+}
+
+@media (min-width: 1400px) {
+  /* body::before {
+    content: "XXL";
+  } */
+}
