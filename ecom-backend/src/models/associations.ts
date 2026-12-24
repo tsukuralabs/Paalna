@@ -1,6 +1,6 @@
 const User = require('../models/userModels');
 const Recipe = require('../models/recipeModels');
-
+const Favorite = require('../models/favoriteModels');
 
 //* ----------One to Many: Recipe ownership-----------//
 User.hasMany(Recipe, {
@@ -27,6 +27,33 @@ Recipe.belongsToMany(User, {
     foreignKey: "recipeId",
     otherKey: "userId",
     as: "favouritedBy",
+});
+
+//* ----------Many to Many: Favourites-----------//
+User.belongsToMany(Recipe, {
+  through: Favorite,
+  foreignKey: "userId",
+  otherKey: "recipeId",
+  as: "favoriteRecipes",
+});
+
+Recipe.belongsToMany(User, {
+  through: Favorite,
+  foreignKey: "recipeId",
+  otherKey: "userId",
+  as: "favoritedBy",
+});
+
+//* ----------One to One: Favorite-----------//
+
+Favorite.belongsTo(Recipe, {
+  foreignKey: "recipeId",
+  as: "Recipe",
+});
+
+Favorite.belongsTo(User, {
+  foreignKey: "userId",
+  as: "User",
 });
 
 module.exports = {

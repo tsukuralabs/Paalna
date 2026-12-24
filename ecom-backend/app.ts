@@ -3,16 +3,37 @@ import express, { type Request, type Response } from "express";
 const cors = require('cors');
 import { errorMiddleware } from "./src/middleware/errorMiddleware";
 
-import userRoutes from "./src/routes/authRoutes";
+import userRoutes from "./src/routes/userRoutes";
 import recipeRoutes from "./src/routes/recipeRoutes";
+import profileRoutes from "./src/routes/profileRoutes";
 
 const app = express();
 
+const allowedOrigins = new Set(
+  [
+    process.env.CLIENT_URL,
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5173",
+  ].filter(Boolean) as string[],
+);
+
 app.use(express.json());
-app.use(cors({
-  origin: process.env.CLIENT_URL,
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+  }),
+);
 
 app.get("/", (req: Request, res: Response) => {
   res.status(200).json({
@@ -33,6 +54,7 @@ app.get("/api/health", (req: Request, res: Response) => {
 // API routes
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/recipes", recipeRoutes);
+app.use("/api/v1/users", profileRoutes);
 
 // Universal 404 handler
 app.all("/{*splat}", (req: Request, res: Response) => {

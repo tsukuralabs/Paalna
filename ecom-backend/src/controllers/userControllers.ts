@@ -3,11 +3,13 @@ import type { Request, Response } from "express";
 import { Op, type Transaction } from "sequelize";
 import { validateUser } from "../helpers/validation";
 import { generateJwtToken } from "../services/tokenService";
-import type { LoginBody, SignupBody } from "../types/types";
+import type { AuthRequest, LoginBody, SignupBody } from "../types/types";
 import ErrorHandler from "../utils/errorHandler";
+import { TryCatch } from "../middleware/errorMiddleware";
+
+const { Recipe, User, Favorite } = require("../models/associations");
 
 const sequelize = require("../config/db");
-const User = require("../models/userModels");
 
 export const signup = async (req: Request, res: Response) => {
   try {
@@ -174,3 +176,79 @@ export const login = async (req: Request, res: Response) => {
     });
   }
 };
+
+export const getUserRecipe = TryCatch(
+  async (req: AuthRequest, res: Response) => {
+    if (!req.user) {
+      throw new ErrorHandler(401, "Authentication required.");
+    }
+
+    const { userId } = req.params;
+
+    if (!userId || !Number.isInteger(Number(userId)) || Number(userId) <= 0) {
+      throw new ErrorHandler(400, "Invalid user ID.");
+    }
+
+    const recipes = await Recipe.findAll({
+      where: {
+        userId: Number(userId),
+      },
+      order: [["createdAt", "DESC"]],
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "User recipes fetched successfully.",
+      totalRecipes: recipes.length,
+      recipes,
+    });
+  },
+);
+
+export const getUserFavorite = TryCatch(
+  async (req: AuthRequest, res: Response) => {
+    if (!req.user) {
+      throw new ErrorHandler(401, "Authentication required.");
+    }
+
+    const { userId } = req.params;
+
+    // Validate user ID
+    if (!userId || !Number.isInteger(Number(userId)) || Number(userId) <= 0) {
+      throw new ErrorHandler(400, "Invalid user ID.");
+    }
+
+    const parsedUserId = Number(userId);
+
+    // Check whether user exists
+    const user = await User.findByPk(parsedUserId);
+
+    if (!user) {
+      throw new ErrorHandler(404, "User not found.");
+    }
+
+    // Fetch user's favorite recipes
+    const favorites = await Favorite.findAll({
+      where: {
+        userId: parsedUserId,
+      },
+      include: [
+        {
+          model: Recipe,
+          as: "Recipe",
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    const recipes = favorites.map((favorite: any) => favorite.Recipe);
+
+    return res.status(200).json({
+      success: true,
+      message: "User favorites fetched successfully.",
+      totalFavorites: recipes.length,
+      favorites: recipes,
+    });
+
+  },
+);
