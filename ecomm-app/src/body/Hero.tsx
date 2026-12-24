@@ -1,0 +1,83 @@
+import foodBanner from '../assets/images/food-banner.png'
+import { CommonText } from '../components'
+import { colors } from '../theme/colors'
+
+const Hero = () => {
+    return (
+        <section
+            aria-label="Hero"
+            className="relative flex w-full flex-col justify-between overflow-hidden lg:aspect-[4/1]"
+            style={{ backgroundColor: colors.primaryDark }}
+        >
+            {/* Background banner image */}
+            <img
+                src={foodBanner}
+                alt="Traditional spiced biryani served in a carved brass bowl"
+                className="absolute inset-0 h-full w-full object-cover object-right"
+            />
+
+            {/* Left-to-right gradient overlay for text legibility */}
+            <div
+                aria-hidden="true"
+                className="absolute inset-0"
+            />
+
+            {/* Subtle bottom vignette */}
+            <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-20"
+            />
+
+            {/* Main hero content */}
+            <div className="relative z-10 w-full px-6 py-10 sm:px-10 md:py-12 lg:my-auto lg:px-12">
+                <div className="max-w-xl">
+                    <CommonText
+                        as="h1"
+                        family="heading"
+                        weight="bold"
+                        color="textOnDark"
+                        className="text-4xl leading-[1.1] tracking-tight sm:text-5xl lg:text-[54px]"
+                        style={{ fontSize: undefined }}
+                    >
+                        Share. Discover.
+                        <br />
+                        Cook{' '}
+                        <span
+                            className="italic font-semibold"
+                            style={{ color: colors.accent }}
+                        >
+                            Together.
+                        </span>
+                    </CommonText>
+
+                    <CommonText
+                        as="p"
+                        family="body"
+                        weight="regular"
+                        color="textOnDark"
+                        className="mt-4 max-w-md text-sm leading-relaxed opacity-90 sm:text-base"
+                        style={{ fontSize: undefined }}
+                    >
+                        A global food community where anyone can share their favourite
+                        recipes and explore delicious dishes from around the world.
+                    </CommonText>
+                </div>
+            </div>
+
+            {/* Subtle curved transition into page cream background */}
+            <svg
+                aria-hidden="true"
+                viewBox="0 0 1440 36"
+                preserveAspectRatio="none"
+                className="relative z-10 -mb-px block h-5 w-full sm:h-7"
+            >
+                <path
+                    d="M0,18 C360,36 1080,0 1440,22 L1440,36 L0,36 Z"
+                    fill={colors.background}
+                />
+            </svg>
+        </section>
+    )
+}
+
+export default Hero
