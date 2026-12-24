@@ -7,11 +7,15 @@ import {
     DiscoverButton,
     HomeButton,
     JoinCommunityButton,
-    LoginButton,
 } from '../components/buttons/Buttons'
 import { colors } from '../theme/colors'
 
-const Hero = () => {
+interface HeroProps {
+    isSidebarOpen?: boolean
+    onOpenSidebar?: () => void
+}
+
+const Hero = ({ isSidebarOpen = false, onOpenSidebar }: HeroProps) => {
     return (
         <section
             aria-label="Hero"
@@ -39,28 +43,38 @@ const Hero = () => {
 
             {/* Top header bar */}
             <header className="relative z-10 flex w-full items-center justify-between gap-4 px-6 pt-4 pb-2 sm:px-10 lg:px-12">
-                <a
-                    href="/"
-                    className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9BD7A]"
-                >
-                    <ChefHat
-                        className="h-8 w-8 shrink-0"
-                        style={{ color: colors.secondary }}
-                        aria-hidden="true"
-                    />
-                    <CommonText
-                        as="span"
-                        family="heading"
-                        weight="bold"
-                        color="textOnDark"
-                        className="text-base leading-[1.05] tracking-tight"
-                        style={{ fontSize: undefined }}
+                <div className="flex items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={onOpenSidebar}
+                        aria-label="Open sidebar"
+                        aria-expanded={isSidebarOpen}
+                        className="flex cursor-pointer items-center justify-center rounded-full bg-transparent p-1 transition-transform duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9BD7A]"
                     >
-                        Recipe
-                        <br />
-                        Haven
-                    </CommonText>
-                </a>
+                        <ChefHat
+                            className="h-8 w-8 shrink-0"
+                            style={{ color: colors.secondary }}
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <a
+                        href="/"
+                        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9BD7A]"
+                    >
+                        <CommonText
+                            as="span"
+                            family="heading"
+                            weight="bold"
+                            color="textOnDark"
+                            className="text-base leading-[1.05] tracking-tight"
+                            style={{ fontSize: undefined }}
+                        >
+                            Recipe
+                            <br />
+                            Haven
+                        </CommonText>
+                    </a>
+                </div>
 
                 <nav
                     aria-label="Primary"
@@ -73,7 +87,6 @@ const Hero = () => {
                 </nav>
 
                 <div className="flex items-center gap-2.5">
-                    <LoginButton className="hidden sm:inline-flex" />
                     <JoinCommunityButton />
                 </div>
             </header>

@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, Heart, Plus } from 'lucide-react'
 import type { CommonButtonProps } from '../common/CommonButton'
 import { CommonButton } from '../common/CommonButton'
 import { ButtonSkeleton } from '../skeletons/ButtonSkeleton'
@@ -120,31 +120,6 @@ export function CommunityButton({
                 isActive
                     ? 'border border-[#D9BD7A]/80 bg-[#253D2C]/80 text-[#D9BD7A]'
                     : 'border border-transparent text-[#FFF8EF] hover:bg-[#315B43]/30 hover:text-[#D9BD7A]',
-                className,
-            )}
-            {...rest}
-        >
-            {children}
-        </CommonButton>
-    )
-}
-
-export function LoginButton({
-    isLoading,
-    className,
-    children = 'Login',
-    ...rest
-}: HeaderButtonProps) {
-    if (isLoading) {
-        return <ButtonSkeleton size="sm" className="h-9 w-20 bg-[#315B43]" />
-    }
-
-    return (
-        <CommonButton
-            variant="outline"
-            size="sm"
-            className={cn(
-                'h-9 px-5 text-sm font-medium border-[#FFF8EF]/55 bg-transparent text-[#FFF8EF] hover:bg-[#315B43]/40 hover:border-[#FFF8EF]/80',
                 className,
             )}
             {...rest}
@@ -278,6 +253,171 @@ export function AuthSubmitButton({
             fullWidth
             className={cn(
                 'h-11 rounded-full bg-[#173B2B] text-sm font-medium text-[#FFF8EF] shadow-sm hover:bg-[#0D281D]',
+                className,
+            )}
+            {...rest}
+        >
+            {children}
+        </CommonButton>
+    )
+}
+
+export function TrendingFilterButton({
+    isLoading,
+    isActive = false,
+    className,
+    children,
+    ...rest
+}: HeaderButtonProps) {
+    if (isLoading) {
+        return <ButtonSkeleton size="sm" className="h-8 w-24 bg-[#E5D7C6]" />
+    }
+
+    return (
+        <CommonButton
+            variant={isActive ? 'primary' : 'ghost'}
+            size="sm"
+            aria-pressed={isActive}
+            className={cn(
+                'h-8 px-4 text-xs sm:text-sm font-medium transition-colors',
+                isActive
+                    ? 'bg-[#173B2B] text-[#FFF8EF] hover:bg-[#0D281D] shadow-xs'
+                    : 'bg-transparent text-[#211F1A] hover:bg-[#F7EBDD]',
+                className,
+            )}
+            {...rest}
+        >
+            {children}
+        </CommonButton>
+    )
+}
+
+export function MostRecentButton({
+    children = 'Most Recent',
+    ...rest
+}: HeaderButtonProps) {
+    return <TrendingFilterButton {...rest}>{children}</TrendingFilterButton>
+}
+
+export function MostLikedButton({
+    children = 'Most Liked',
+    ...rest
+}: HeaderButtonProps) {
+    return <TrendingFilterButton {...rest}>{children}</TrendingFilterButton>
+}
+
+export function HighestRatedButton({
+    children = 'Highest Rated',
+    ...rest
+}: HeaderButtonProps) {
+    return <TrendingFilterButton {...rest}>{children}</TrendingFilterButton>
+}
+
+export interface FavoriteRecipeButtonProps extends HeaderButtonProps {
+    isFavorited?: boolean
+}
+
+export function FavoriteRecipeButton({
+    isLoading,
+    isFavorited = false,
+    className,
+    ...rest
+}: FavoriteRecipeButtonProps) {
+    if (isLoading) {
+        return <ButtonSkeleton size="icon" className="h-8 w-8 rounded-full bg-[#E5D7C6]" />
+    }
+
+    return (
+        <CommonButton
+            variant="ghost"
+            size="icon"
+            aria-pressed={isFavorited}
+            aria-label={isFavorited ? 'Remove from favourites' : 'Add to favourites'}
+            className={cn(
+                'h-8 w-8 rounded-full border border-white/60 bg-black/35 text-white backdrop-blur-xs transition-transform duration-150 hover:scale-105 hover:bg-black/55',
+                isFavorited && 'bg-[#B84D3D]/90 border-[#B84D3D] hover:bg-[#B84D3D]',
+                className,
+            )}
+            {...rest}
+        >
+            <Heart
+                className={cn('h-4 w-4', isFavorited && 'fill-current')}
+                aria-hidden="true"
+            />
+        </CommonButton>
+    )
+}
+
+export function BackButton({
+    isLoading,
+    className,
+    children = 'Back to Recipes',
+    ...rest
+}: HeaderButtonProps) {
+    if (isLoading) {
+        return <ButtonSkeleton size="sm" className="h-9 w-32 bg-[#E5D7C6]" />
+    }
+
+    return (
+        <CommonButton
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+            className={cn(
+                'h-9 px-4 text-xs sm:text-sm font-medium border-[#E5D7C6] bg-[#FFFAF4] text-[#211F1A] hover:bg-[#F7EBDD]',
+                className,
+            )}
+            {...rest}
+        >
+            {children}
+        </CommonButton>
+    )
+}
+
+export function AddRecipeButton({
+    isLoading,
+    className,
+    children = 'Add Recipe',
+    ...rest
+}: HeaderButtonProps) {
+    if (isLoading) {
+        return <ButtonSkeleton size="md" className="h-10 w-36 bg-[#315B43]" />
+    }
+
+    return (
+        <CommonButton
+            variant="primary"
+            size="md"
+            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            className={cn(
+                'h-10 px-5 text-sm font-medium bg-[#173B2B] text-[#FFF8EF] hover:bg-[#0D281D]',
+                className,
+            )}
+            {...rest}
+        >
+            {children}
+        </CommonButton>
+    )
+}
+
+export function PublishRecipeButton({
+    isLoading,
+    className,
+    children = 'Publish Recipe',
+    ...rest
+}: HeaderButtonProps) {
+    if (isLoading) {
+        return <ButtonSkeleton size="md" className="h-10 w-40 bg-[#D9824F]" />
+    }
+
+    return (
+        <CommonButton
+            type="submit"
+            variant="accent"
+            size="md"
+            rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+            className={cn(
+                'h-10 px-5 text-sm font-medium bg-[#D9824F] text-[#FFF8EF] hover:bg-[#c57240]',
                 className,
             )}
             {...rest}

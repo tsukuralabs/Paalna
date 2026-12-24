@@ -149,3 +149,18 @@ export const validateSearch = (req: Request): string => {
 
   return searchQuery;
 };
+
+
+export const validateFavorite = (req: Request): number => {
+  const { recipeId } = req.params;
+
+  if (
+    typeof recipeId !== "string" ||
+    !validator.isInt(recipeId, { min: 1 }) ||
+    !Number.isSafeInteger(Number(recipeId))
+  ) {
+    throw new ErrorHandler(400, "Invalid recipe ID.");
+  }
+
+  return Number(recipeId);
+};

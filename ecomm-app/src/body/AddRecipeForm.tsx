@@ -1,0 +1,901 @@
+import {
+  Bell,
+  ChefHat,
+  Clock,
+  GripVertical,
+  Image as ImageIcon,
+  ListOrdered,
+  Pencil,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CommonButton, CommonText } from '../components'
+import { BackButton, PublishRecipeButton } from '../components/buttons/Buttons'
+import { createRecipe, type RecipeDifficulty } from '../services/recipeService'
+import { selectAuthToken, selectAuthUser } from '../store/authSlice'
+import { useAppSelector } from '../store/hooks'
+import { colors } from '../theme/colors'
+import { cn } from '../utils/cn'
+
+type FormTab = 'ingredients' | 'instructions' | 'images'
+
+interface IngredientRow {
+  name: string
+  quantity: string
+  unit: string
+}
+
+const CUISINES = [
+  'North Indian',
+  'South Indian',
+  'Italian',
+  'Asian',
+  'Mexican',
+  'Mediterranean',
+  'American',
+  'Continental',
+]
+
+const UNITS = ['g', 'kg', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'medium', 'large', 'pcs']
+
+const AddRecipeForm = () => {
+  const navigate = useNavigate()
+  const token = useAppSelector(selectAuthToken)
+  const user = useAppSelector(selectAuthUser)
+
+  const [activeTab, setActiveTab] = useState<FormTab>('ingredients')
+  const [recipeTitle, setRecipeTitle] = useState('')
+  const [cuisine, setCuisine] = useState('North Indian')
+  const [difficulty, setDifficulty] = useState<RecipeDifficulty>('Medium')
+  const [preparationTime, setPreparationTime] = useState('20')
+  const [cookingTime, setCookingTime] = useState('30')
+  const [servings, setServings] = useState('4')
+  const [description, setDescription] = useState('')
+
+  const [ingredients, setIngredients] = useState<IngredientRow[]>([
+    { name: '', quantity: '', unit: 'g' },
+  ])
+  const [instructions, setInstructions] = useState<string[]>([''])
+  const [images, setImages] = useState<string[]>([''])
+
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const validImages = images.map((url) => url.trim()).filter(Boolean)
+  const previewImage = validImages[0] ?? null
+  const totalMinutes = (Number(preparationTime) || 0) + (Number(cookingTime) || 0)
+  const displayName = user?.username || 'Chef'
+
+  const handleIngredientChange = (
+    index: number,
+    field: keyof IngredientRow,
+    value: string,
+  ) => {
+    setIngredients((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row)),
+    )
+  }
+
+  const handleInstructionChange = (index: number, value: string) => {
+    setInstructions((prev) => prev.map((step, idx) => (idx === index ? value : step)))
+  }
+
+  const handleImageChange = (index: number, value: string) => {
+    setImages((prev) => prev.map((url, idx) => (idx === index ? value : url)))
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+
+    const cleanTitle = recipeTitle.trim()
+    const cleanIngredients = ingredients
+      .map((item) => ({
+        name: item.name.trim(),
+        quantity: item.quantity.trim(),
+        unit: item.unit.trim(),
+      }))
+      .filter((item) => item.name.length > 0)
+    const cleanInstructions = instructions.map((step) => step.trim()).filter(Boolean)
+
+    if (!cleanTitle) {
+      setError('Recipe title is required.')
+      return
+    }
+    if (cleanIngredients.length === 0) {
+      setError('Please add at least one ingredient.')
+      setActiveTab('ingredients')
+      return
+    }
+    if (cleanInstructions.length === 0) {
+      setError('Please add at least one instruction step.')
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await createRecipe(
+        {
+          recipeTitle: cleanTitle,
+          cuisine,
+          difficulty,
+          preparationTime: Math.max(0, Math.round(Number(preparationTime) || 0)),
+          cookingTime: Math.max(0, Math.round(Number(cookingTime) || 0)),
+          servings: Math.max(1, Math.round(Number(servings) || 1)),
+          description: description.trim() || undefined,
+          ingredients: cleanIngredients,
+          instructions: cleanInstructions,
+          images: validImages.length > 0 ? validImages : undefined,
+        },
+        token,
+      )
+      navigate('/my-recipes')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to publish recipe.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="create-recipe-heading"
+      className="min-h-screen w-full px-6 py-6 pl-16 sm:px-10 sm:pl-16 lg:px-12 lg:pl-16"
+      style={{ backgroundColor: colors.background }}
+    >
+      <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6">
+        {/* Top Utility Bar (Search + Notifications + Avatar) */}
+        <div className="flex items-center justify-between gap-4">
+          <div
+            className="flex w-full max-w-xl items-center gap-2.5 rounded-full border px-4 py-2"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          >
+            <Search className="h-4 w-4 shrink-0" style={{ color: colors.textMuted }} />
+            <input
+              type="search"
+              placeholder="Search recipes..."
+              aria-label="Search recipes"
+              className="w-full bg-transparent text-sm outline-none"
+              style={{ color: colors.text }}
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/activity')}
+              aria-label="Activity notifications"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors hover:bg-[#F7EBDD]"
+              style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            >
+              <Bell className="h-4 w-4" style={{ color: colors.text }} />
+            </button>
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+              style={{ backgroundColor: colors.primary, color: colors.textOnDark }}
+              title={displayName}
+            >
+              {displayName.slice(0, 2).toUpperCase()}
+            </span>
+          </div>
+        </div>
+
+        {/* Header Bar */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <BackButton
+              className="border-transparent bg-transparent px-0 hover:bg-transparent"
+              onClick={() => navigate('/my-recipes')}
+            >
+              Back to My Recipes
+            </BackButton>
+            <div>
+              <CommonText
+                id="create-recipe-heading"
+                as="h1"
+                variant="h1"
+                family="heading"
+                weight="bold"
+                color="text"
+                className="text-3xl tracking-tight sm:text-4xl"
+                style={{ fontSize: undefined }}
+              >
+                Create a New Recipe
+              </CommonText>
+              <CommonText as="p" variant="bodySm" color="textSecondary" className="mt-1">
+                Share your culinary creation with the community
+              </CommonText>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <CommonButton
+              type="button"
+              variant="outline"
+              size="md"
+              className="bg-[#FFFAF4]"
+              onClick={() => navigate('/my-recipes')}
+            >
+              Save Draft
+            </CommonButton>
+            <PublishRecipeButton isLoading={isSubmitting} />
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border px-4 py-3 text-sm font-medium"
+            style={{
+              backgroundColor: '#FDECEC',
+              borderColor: colors.error,
+              color: colors.error,
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {/* Two-Column Form + Live Preview */}
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Left Column: Details + Tabs */}
+          <div className="space-y-6 lg:col-span-7">
+            {/* Recipe Details Card */}
+            <div
+              className="space-y-4 rounded-2xl border bg-[#FFFAF4] p-5 sm:p-6"
+              style={{ borderColor: colors.border }}
+            >
+              <CommonText
+                as="h2"
+                variant="h3"
+                weight="bold"
+                color="text"
+                className="text-lg"
+                style={{ fontSize: undefined }}
+              >
+                Recipe Details
+              </CommonText>
+
+              <div className="flex flex-col gap-4 sm:flex-row">
+                {/* Cover Thumbnail with Pencil Badge */}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('images')}
+                  title="Edit recipe image URL"
+                  className="relative flex h-36 w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border sm:w-36"
+                  style={{
+                    backgroundColor: colors.backgroundAlt,
+                    borderColor: colors.border,
+                  }}
+                >
+                  {previewImage ? (
+                    <img
+                      src={previewImage}
+                      alt="Recipe cover preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center gap-1 text-center">
+                      <ImageIcon
+                        className="h-6 w-6 opacity-60"
+                        style={{ color: colors.textMuted }}
+                      />
+                      <span className="text-[11px]" style={{ color: colors.textMuted }}>
+                        Add Image
+                      </span>
+                    </div>
+                  )}
+                  <span
+                    className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full shadow-sm"
+                    style={{ backgroundColor: colors.primaryDark, color: colors.textOnDark }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </button>
+
+                {/* Title + Meta Grid */}
+                <div className="flex-1 space-y-3">
+                  <div>
+                    <label
+                      htmlFor="recipe-title"
+                      className="mb-1 block text-xs font-medium"
+                      style={{ color: colors.text }}
+                    >
+                      Recipe Title <span style={{ color: colors.error }}>*</span>
+                    </label>
+                    <input
+                      id="recipe-title"
+                      type="text"
+                      value={recipeTitle}
+                      onChange={(e) => setRecipeTitle(e.target.value)}
+                      placeholder="e.g. Butter Chicken"
+                      className="w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#173B2B]"
+                      style={{ borderColor: colors.border, color: colors.text }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="recipe-cuisine"
+                        className="mb-1 block text-xs font-medium"
+                        style={{ color: colors.text }}
+                      >
+                        Cuisine
+                      </label>
+                      <select
+                        id="recipe-cuisine"
+                        value={cuisine}
+                        onChange={(e) => setCuisine(e.target.value)}
+                        className="w-full rounded-lg border bg-white px-2.5 py-2 text-sm outline-none focus:border-[#173B2B]"
+                        style={{ borderColor: colors.border, color: colors.text }}
+                      >
+                        {CUISINES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="recipe-difficulty"
+                        className="mb-1 block text-xs font-medium"
+                        style={{ color: colors.text }}
+                      >
+                        Difficulty
+                      </label>
+                      <div className="relative flex items-center">
+                        <ChefHat
+                          className="pointer-events-none absolute left-2.5 h-4 w-4"
+                          style={{ color: colors.warning }}
+                        />
+                        <select
+                          id="recipe-difficulty"
+                          value={difficulty}
+                          onChange={(e) => setDifficulty(e.target.value as RecipeDifficulty)}
+                          className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          style={{ borderColor: colors.border, color: colors.text }}
+                        >
+                          <option value="Easy">Easy</option>
+                          <option value="Medium">Medium</option>
+                          <option value="Hard">Hard</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="recipe-prep-time"
+                        className="mb-1 block text-xs font-medium"
+                        style={{ color: colors.text }}
+                      >
+                        Preparation Time
+                      </label>
+                      <div className="relative flex items-center">
+                        <Clock
+                          className="pointer-events-none absolute left-2.5 h-4 w-4"
+                          style={{ color: colors.textSecondary }}
+                        />
+                        <input
+                          id="recipe-prep-time"
+                          type="number"
+                          min={0}
+                          value={preparationTime}
+                          onChange={(e) => setPreparationTime(e.target.value)}
+                          className="w-full rounded-lg border bg-white py-2 pr-10 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          style={{ borderColor: colors.border, color: colors.text }}
+                        />
+                        <span
+                          className="pointer-events-none absolute right-2.5 text-xs"
+                          style={{ color: colors.textMuted }}
+                        >
+                          mins
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="recipe-cook-time"
+                        className="mb-1 block text-xs font-medium"
+                        style={{ color: colors.text }}
+                      >
+                        Cooking Time
+                      </label>
+                      <div className="relative flex items-center">
+                        <Clock
+                          className="pointer-events-none absolute left-2.5 h-4 w-4"
+                          style={{ color: colors.textSecondary }}
+                        />
+                        <input
+                          id="recipe-cook-time"
+                          type="number"
+                          min={0}
+                          value={cookingTime}
+                          onChange={(e) => setCookingTime(e.target.value)}
+                          className="w-full rounded-lg border bg-white py-2 pr-10 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          style={{ borderColor: colors.border, color: colors.text }}
+                        />
+                        <span
+                          className="pointer-events-none absolute right-2.5 text-xs"
+                          style={{ color: colors.textMuted }}
+                        >
+                          mins
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="recipe-servings"
+                        className="mb-1 block text-xs font-medium"
+                        style={{ color: colors.text }}
+                      >
+                        Servings
+                      </label>
+                      <div className="relative flex items-center">
+                        <Users
+                          className="pointer-events-none absolute left-2.5 h-4 w-4"
+                          style={{ color: colors.textSecondary }}
+                        />
+                        <input
+                          id="recipe-servings"
+                          type="number"
+                          min={1}
+                          value={servings}
+                          onChange={(e) => setServings(e.target.value)}
+                          className="w-full rounded-lg border bg-white py-2 pr-3 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          style={{ borderColor: colors.border, color: colors.text }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Short Description */}
+              <div>
+                <label
+                  htmlFor="recipe-description"
+                  className="mb-1 block text-xs font-medium"
+                  style={{ color: colors.text }}
+                >
+                  Short Description <span style={{ color: colors.error }}>*</span>
+                </label>
+                <textarea
+                  id="recipe-description"
+                  rows={2}
+                  maxLength={200}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="A rich and creamy North Indian classic, made with tender chicken and aromatic spices."
+                  className="w-full resize-none rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#173B2B]"
+                  style={{ borderColor: colors.border, color: colors.text }}
+                />
+                <div className="mt-1 text-right text-[11px]" style={{ color: colors.textMuted }}>
+                  {description.length}/200
+                </div>
+              </div>
+            </div>
+
+            {/* Tabbed Ingredients / Instructions / Images */}
+            <div>
+              <div className="flex gap-1.5 pl-1">
+                {(
+                  [
+                    { id: 'ingredients', label: 'Ingredients', icon: UtensilsCrossed },
+                    { id: 'instructions', label: 'Instructions', icon: ListOrdered },
+                    { id: 'images', label: 'Images', icon: ImageIcon },
+                  ] as const
+                ).map((tab) => {
+                  const Icon = tab.icon
+                  const isActive = activeTab === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={cn(
+                        'inline-flex cursor-pointer items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2 text-xs font-medium transition-colors sm:text-sm',
+                        isActive
+                          ? 'bg-[#173B2B] text-[#FFF8EF]'
+                          : 'bg-[#FFFAF4] text-[#211F1A] hover:bg-[#F7EBDD]',
+                      )}
+                      style={{ borderColor: isActive ? '#173B2B' : colors.border }}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      {tab.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div
+                className="rounded-2xl rounded-tl-none border bg-[#FFFAF4] p-5 sm:p-6"
+                style={{ borderColor: colors.border }}
+              >
+                {activeTab === 'ingredients' && (
+                  <div className="space-y-3">
+                    <div>
+                      <CommonText as="h3" variant="h3" weight="bold" color="text">
+                        Ingredients
+                      </CommonText>
+                      <CommonText variant="caption" color="textSecondary">
+                        Add all the ingredients with quantities
+                      </CommonText>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {ingredients.map((row, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <GripVertical
+                            className="h-4 w-4 shrink-0"
+                            style={{ color: colors.textMuted }}
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Ingredient name"
+                            value={row.name}
+                            onChange={(e) =>
+                              handleIngredientChange(idx, 'name', e.target.value)
+                            }
+                            className="flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#173B2B]"
+                            style={{ borderColor: colors.border }}
+                          />
+                          <input
+                            type="text"
+                            placeholder="Qty"
+                            value={row.quantity}
+                            onChange={(e) =>
+                              handleIngredientChange(idx, 'quantity', e.target.value)
+                            }
+                            className="w-20 rounded-lg border bg-white px-2.5 py-2 text-sm outline-none focus:border-[#173B2B]"
+                            style={{ borderColor: colors.border }}
+                          />
+                          <select
+                            value={row.unit}
+                            onChange={(e) =>
+                              handleIngredientChange(idx, 'unit', e.target.value)
+                            }
+                            className="w-24 rounded-lg border bg-white px-2 py-2 text-sm outline-none focus:border-[#173B2B]"
+                            style={{ borderColor: colors.border }}
+                          >
+                            {UNITS.map((unit) => (
+                              <option key={unit} value={unit}>
+                                {unit}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setIngredients((prev) =>
+                                prev.length > 1
+                                  ? prev.filter((_, i) => i !== idx)
+                                  : prev,
+                              )
+                            }
+                            aria-label="Remove ingredient"
+                            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#B84D3D] hover:bg-[#FDECEC]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <CommonButton
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      onClick={() =>
+                        setIngredients((prev) => [
+                          ...prev,
+                          { name: '', quantity: '', unit: 'g' },
+                        ])
+                      }
+                    >
+                      Add Ingredient
+                    </CommonButton>
+                  </div>
+                )}
+
+                {activeTab === 'instructions' && (
+                  <div className="space-y-3">
+                    <div>
+                      <CommonText as="h3" variant="h3" weight="bold" color="text">
+                        Cooking Instructions
+                      </CommonText>
+                      <CommonText variant="caption" color="textSecondary">
+                        Add step-by-step instructions
+                      </CommonText>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {instructions.map((step, idx) => (
+                        <div key={idx} className="flex items-center gap-2.5">
+                          <span
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                            style={{
+                              backgroundColor: colors.primary,
+                              color: colors.textOnDark,
+                            }}
+                          >
+                            {idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            placeholder={`Step ${idx + 1} instructions...`}
+                            value={step}
+                            onChange={(e) => handleInstructionChange(idx, e.target.value)}
+                            className="flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#173B2B]"
+                            style={{ borderColor: colors.border }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setInstructions((prev) =>
+                                prev.length > 1
+                                  ? prev.filter((_, i) => i !== idx)
+                                  : prev,
+                              )
+                            }
+                            aria-label="Remove step"
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#B84D3D] hover:bg-[#FDECEC]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <CommonButton
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      onClick={() => setInstructions((prev) => [...prev, ''])}
+                    >
+                      Add Step
+                    </CommonButton>
+                  </div>
+                )}
+
+                {activeTab === 'images' && (
+                  <div className="space-y-3">
+                    <div>
+                      <CommonText as="h3" variant="h3" weight="bold" color="text">
+                        Recipe Images
+                      </CommonText>
+                      <CommonText variant="caption" color="textSecondary">
+                        Add image URLs for your recipe
+                      </CommonText>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {images.map((url, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="url"
+                            placeholder="https://example.com/recipe-photo.jpg"
+                            value={url}
+                            onChange={(e) => handleImageChange(idx, e.target.value)}
+                            className="flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#173B2B]"
+                            style={{ borderColor: colors.border }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setImages((prev) =>
+                                prev.length > 1
+                                  ? prev.filter((_, i) => i !== idx)
+                                  : prev,
+                              )
+                            }
+                            aria-label="Remove image URL"
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#B84D3D] hover:bg-[#FDECEC]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <CommonButton
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      onClick={() => setImages((prev) => [...prev, ''])}
+                    >
+                      Add Image URL
+                    </CommonButton>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Live Recipe Preview */}
+          <div className="lg:col-span-5">
+            <div
+              className="sticky top-6 space-y-4 rounded-2xl border p-5 sm:p-6"
+              style={{
+                backgroundColor: '#FAF0E2',
+                borderColor: colors.border,
+              }}
+            >
+              <CommonText
+                as="h2"
+                variant="h3"
+                weight="bold"
+                color="text"
+                className="text-lg"
+                style={{ fontSize: undefined }}
+              >
+                Recipe Preview
+              </CommonText>
+
+              <div
+                className="relative aspect-[16/10] w-full overflow-hidden rounded-xl"
+                style={{ backgroundColor: colors.backgroundAlt }}
+              >
+                {previewImage ? (
+                  <img
+                    src={previewImage}
+                    alt={recipeTitle || 'Recipe preview'}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <UtensilsCrossed
+                      className="h-10 w-10 opacity-35"
+                      style={{ color: colors.textMuted }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <CommonText
+                as="h3"
+                variant="h2"
+                family="heading"
+                weight="bold"
+                color="text"
+                className="text-2xl"
+                style={{ fontSize: undefined }}
+              >
+                {recipeTitle.trim() || 'Butter Chicken'}
+              </CommonText>
+
+              <CommonText as="p" variant="bodySm" color="textSecondary">
+                {description.trim() ||
+                  'Your short recipe description will appear here.'}
+              </CommonText>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <span className="inline-flex items-center gap-1 font-semibold">
+                  <Star className="h-3.5 w-3.5 fill-[#EAB308] text-[#EAB308]" />
+                  New
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" />
+                  {totalMinutes} mins
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Users className="h-3.5 w-3.5" />
+                  {Number(servings) || 1} servings
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <ChefHat className="h-3.5 w-3.5" />
+                  {difficulty}
+                </span>
+              </div>
+
+              <div className="border-t pt-3" style={{ borderColor: colors.divider }}>
+                <CommonText
+                  as="h4"
+                  variant="h3"
+                  family="heading"
+                  weight="bold"
+                  color="text"
+                  className="mb-2 text-base"
+                  style={{ fontSize: undefined }}
+                >
+                  Ingredients
+                </CommonText>
+                <ul className="space-y-1.5 text-xs" style={{ color: colors.text }}>
+                  {ingredients
+                    .filter((i) => i.name.trim())
+                    .map((item, idx) => (
+                      <li key={idx}>
+                        • {item.name}
+                        {item.quantity ? ` – ${item.quantity} ${item.unit}` : ''}
+                      </li>
+                    ))}
+                  {ingredients.every((i) => !i.name.trim()) && (
+                    <li style={{ color: colors.textSecondary }}>
+                      • Add ingredients to see them here
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Full-Width Cooking Instructions Section */}
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <CommonText as="h2" variant="h3" weight="bold" color="text">
+                Cooking Instructions
+              </CommonText>
+              <CommonText variant="caption" color="textSecondary">
+                Add step-by-step instructions
+              </CommonText>
+            </div>
+
+            <CommonButton
+              variant="outline"
+              size="sm"
+              className="bg-[#FFFAF4]"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setInstructions((prev) => [...prev, ''])}
+            >
+              Add Step
+            </CommonButton>
+          </div>
+
+          <div className="space-y-2.5">
+            {instructions.map((step, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-3 rounded-xl border bg-[#FFFAF4] px-4 py-2.5"
+                style={{ borderColor: colors.border }}
+              >
+                <span
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style={{ backgroundColor: colors.primary, color: colors.textOnDark }}
+                >
+                  {idx + 1}
+                </span>
+                <input
+                  type="text"
+                  placeholder={`Step ${idx + 1} instructions...`}
+                  value={step}
+                  onChange={(e) => handleInstructionChange(idx, e.target.value)}
+                  className="flex-1 bg-transparent text-sm outline-none"
+                  style={{ color: colors.text }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInstructions((prev) =>
+                      prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev,
+                    )
+                  }
+                  aria-label="Remove step"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#665F55] hover:bg-[#FDECEC] hover:text-[#B84D3D]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+export default AddRecipeForm

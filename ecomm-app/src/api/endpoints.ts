@@ -13,6 +13,15 @@ export const URL = {
     UPDATE_PROFILE: 'v1/users/update/profile',
     /** GET `v1/users/:userId/recipes` */
     GET_USER_RECIPES: 'v1/users',
+    /** GET `v1/users/:userId/favorites` */
+    GET_USER_FAVORITES: 'v1/users',
+
+    // Favorite endpoints
+    GET_FAVORITES: 'v1/favorites',
+    /** POST `v1/favorites/add/:recipeId` */
+    ADD_FAVORITE: 'v1/favorites/add',
+    /** DELETE `v1/favorites/remove/:recipeId` */
+    REMOVE_FAVORITE: 'v1/favorites/remove',
 
     // Recipe endpoints
     CREATE_RECIPE: 'v1/recipes/create',

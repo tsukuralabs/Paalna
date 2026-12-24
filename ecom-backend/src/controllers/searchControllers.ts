@@ -3,6 +3,7 @@ import { TryCatch } from "../middleware/errorMiddleware";
 import { AuthRequest } from "../types/types";
 import { validateSearch } from "../helpers/validation";
 import { Op } from "sequelize";
+import ErrorHandler from "../utils/errorHandler";
 
 const { Recipe } = require("../models/associations");
 
@@ -15,6 +16,11 @@ const { Recipe } = require("../models/associations");
 
 export const searchRecipe = TryCatch(
   async (req: AuthRequest, res: Response) => {
+
+    if (!req.user) {
+      throw new ErrorHandler(401, "Authentication required.");
+    }
+
     const searchQuery = validateSearch(req);
 
     const recipes = await Recipe.findAll({

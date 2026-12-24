@@ -18,16 +18,16 @@ const GRID_CLASSES: Record<CardSkeletonVariant, string> = {
 
 function RecipeCardSkeletonItem() {
   return (
-    <div className="rounded-2xl bg-[#FFFAF4] border border-[#E5D7C6] overflow-hidden p-3 flex flex-col gap-3">
-      <Skeleton rounded="xl" className="h-36 w-full" />
-      <div className="flex flex-col gap-2 px-1">
-        <Skeleton rounded="md" className="h-5 w-3/4" />
-        <Skeleton rounded="md" className="h-3.5 w-2/3" />
-        <Skeleton rounded="md" className="h-3.5 w-1/2" />
-      </div>
-      <div className="flex items-center gap-2 pt-1 px-1">
-        <Skeleton rounded="full" className="h-6 w-6 shrink-0" />
-        <Skeleton rounded="md" className="h-3.5 w-24" />
+    <div className="rounded-xl bg-white border border-[#E5D7C6] overflow-hidden flex flex-col">
+      <Skeleton rounded="none" className="aspect-[21/10] w-full" />
+      <div className="flex flex-col gap-1 px-3.5 py-2.5">
+        <Skeleton rounded="md" className="h-4 w-3/4" />
+        <Skeleton rounded="md" className="h-3 w-2/3" />
+        <Skeleton rounded="md" className="h-3 w-1/3" />
+        <div className="flex items-center gap-2 pt-1">
+          <Skeleton rounded="full" className="h-4 w-4 shrink-0" />
+          <Skeleton rounded="md" className="h-3 w-20" />
+        </div>
       </div>
     </div>
   )

@@ -22,4 +22,5 @@ export {
   HeaderSkeleton,
   type HeaderSkeletonProps,
 } from './skeletons/HeaderSkeleton'
+export { Sidebar, type SidebarProps } from './Sidebar'
 export { Skeleton, type SkeletonProps } from './skeletons/Skeleton'

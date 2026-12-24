@@ -56,7 +56,19 @@ Favorite.belongsTo(User, {
   as: "User",
 });
 
+//* ----------One to Many: For checking recipe isFavorite-----------//
+Recipe.hasMany(Favorite, {
+  foreignKey: "recipeId",
+  as: "favorites",
+});
+
+Favorite.belongsTo(Recipe, {
+  foreignKey: "recipeId",
+  as: "recipe",
+});
+
 module.exports = {
     User,
-    Recipe
+    Recipe,
+    Favorite,
 }
