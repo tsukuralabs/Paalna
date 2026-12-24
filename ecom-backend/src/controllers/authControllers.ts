@@ -1,0 +1,176 @@
+import bcrypt from "bcryptjs";
+import type { Request, Response } from "express";
+import { Op, type Transaction } from "sequelize";
+import { validateUser } from "../helpers/validation";
+import { generateJwtToken } from "../services/tokenService";
+import type { LoginBody, SignupBody } from "../types/types";
+import ErrorHandler from "../utils/errorHandler";
+
+const sequelize = require("../config/db");
+const User = require("../models/userModels");
+
+export const signup = async (req: Request, res: Response) => {
+  try {
+    validateUser(req);
+
+    const { username, email, phoneNumber, password } = req.body as SignupBody;
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhoneNumber = phoneNumber.trim();
+
+    const existingUser = await User.findOne({
+      where: {
+        [Op.or]: [
+          { email: normalizedEmail },
+          { phoneNumber: normalizedPhoneNumber },
+        ],
+      },
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "User with this email or phone number already exists.",
+      });
+    }
+
+    // Hash the password using bcrypt + salt rounds
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create user inside a database transaction
+    const newUser = await sequelize.transaction(
+      async (transaction: Transaction) => {
+        const user = await User.create(
+          {
+            username: username.trim(),
+            email: normalizedEmail,
+            phoneNumber: normalizedPhoneNumber,
+            password: hashedPassword,
+          },
+          { transaction },
+        );
+
+        return user;
+      },
+    );
+
+    // Generate a JWT token after successful commit
+    const token = generateJwtToken({
+      userId: newUser.userId,
+      email: newUser.email,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "User registered successfully.",
+      token,
+      user: {
+        userId: newUser.userId,
+        username: newUser.username,
+        email: newUser.email,
+        phoneNumber: newUser.phoneNumber,
+      },
+    });
+  } catch (err) {
+    if (err instanceof ErrorHandler) {
+      return res.status(err.statusCode).json({
+        success: false,
+        message: err.message,
+      });
+    }
+
+    console.log("Signup Error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error during signup.",
+    });
+  }
+};
+
+export const login = async (req: Request, res: Response) => {
+  try {
+    const { email, phoneNumber, password } = (req.body ??
+      {}) as Partial<LoginBody>;
+
+    if (!password) {
+      return res.status(400).json({
+        message:
+          email || phoneNumber
+            ? "Password is required."
+            : "Email or phone number and password are required.",
+      });
+    }
+
+    if (typeof password !== "string") {
+      return res.status(400).json({
+        message: "Password must be a string.",
+      });
+    }
+
+    if (email !== undefined && email !== null && typeof email !== "string") {
+      return res.status(400).json({
+        message: "Email must be a string.",
+      });
+    }
+
+    if (
+      phoneNumber !== undefined &&
+      phoneNumber !== null &&
+      typeof phoneNumber !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Phone number must be a string.",
+      });
+    }
+
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : "";
+    const normalizedPhoneNumber =
+      typeof phoneNumber === "string" ? phoneNumber.trim() : "";
+
+    if (!normalizedEmail && !normalizedPhoneNumber) {
+      return res.status(400).json({
+        message: "Email or phone number is required.",
+      });
+    }
+
+    const whereClause =
+      normalizedEmail && normalizedPhoneNumber
+        ? { email: normalizedEmail, phoneNumber: normalizedPhoneNumber }
+        : normalizedEmail
+          ? { email: normalizedEmail }
+          : { phoneNumber: normalizedPhoneNumber };
+
+    const user = await User.findOne({
+      where: whereClause,
+    });
+
+    if (!user) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        message: "Invalid credentials",
+      });
+    }
+
+    const token = generateJwtToken({
+      userId: user.userId,
+      email: user.email,
+    });
+
+    return res.status(200).json({
+      message: "Login successful",
+      token,
+    });
+  } catch (err) {
+    console.log("Login Error:", err);
+
+    return res.status(500).json({
+      message: "Internal server error during login.",
+    });
+  }
+};
