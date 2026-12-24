@@ -6,6 +6,7 @@ import { errorMiddleware } from "./src/middleware/errorMiddleware";
 import userRoutes from "./src/routes/userRoutes";
 import recipeRoutes from "./src/routes/recipeRoutes";
 import profileRoutes from "./src/routes/profileRoutes";
+import searchRoutes from "./src/routes/searchRoutes";
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.get("/api/health", (req: Request, res: Response) => {
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/recipes", recipeRoutes);
 app.use("/api/v1/users", profileRoutes);
+app.use("api/v1/recipes", searchRoutes);
 
 // Universal 404 handler
 app.all("/{*splat}", (req: Request, res: Response) => {

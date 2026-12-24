@@ -122,3 +122,30 @@ export const allowedEditRecipe = (req: Request) => {
 
     return isValidField;
 }
+
+
+export const validateSearch = (req: Request): string => {
+  const { q } = req.query;
+
+  if (!q || typeof q !== "string" || validator.isEmpty(q.trim())) {
+    throw new ErrorHandler(400, "Search query is required");
+  }
+
+  const searchQuery = q.trim();
+
+  if (searchQuery.length < 2) {
+    throw new ErrorHandler(
+      400,
+      "Search query must be at least 2 characters long",
+    );
+  }
+
+  if (searchQuery.length > 100) {
+    throw new ErrorHandler(
+      400,
+      "Search query cannot exceed 100 characters",
+    );
+  }
+
+  return searchQuery;
+};
