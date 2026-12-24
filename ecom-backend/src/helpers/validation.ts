@@ -1,43 +1,124 @@
 import type { Request } from "express";
 import validator from "validator";
-import type { SignupBody } from "../types/types";
+import type { RecipeBody, SignupBody } from "../types/types";
 import ErrorHandler from "../utils/errorHandler";
 
 export const validateUser = (req: Request): void => {
-    const { username, email, password, phoneNumber } = (req.body ?? {}) as Partial<SignupBody>;
+  const { username, email, password, phoneNumber } = (req.body ??
+    {}) as Partial<SignupBody>;
 
-    if (
-        !username ||
-        typeof username !== "string" ||
-        validator.isEmpty(username.trim())
-    ) {
-        throw new ErrorHandler(400, "Username is required");
-    }
+  if (
+    !username ||
+    typeof username !== "string" ||
+    validator.isEmpty(username.trim())
+  ) {
+    throw new ErrorHandler(400, "Username is required");
+  }
 
-    if (
-        !email ||
-        typeof email !== "string" ||
-        !validator.isEmail(email.trim())
-    ) {
-        throw new ErrorHandler(400, "Valid email is required");
-    }
+  if (!email || typeof email !== "string" || !validator.isEmail(email.trim())) {
+    throw new ErrorHandler(400, "Valid email is required");
+  }
 
-    if (
-        !password ||
-        typeof password !== "string" ||
-        !validator.isStrongPassword(password)
-    ) {
-        throw new ErrorHandler(
-            400,
-            "Password must be at least 8 characters long and include uppercase, lowercase, number, and symbol",
-        );
-    }
+  if (
+    !password ||
+    typeof password !== "string" ||
+    !validator.isStrongPassword(password)
+  ) {
+    throw new ErrorHandler(
+      400,
+      "Password must be at least 8 characters long and include uppercase, lowercase, number, and symbol",
+    );
+  }
 
-    if (
-        !phoneNumber ||
-        typeof phoneNumber !== "string" ||
-        validator.isEmpty(phoneNumber.trim())
-    ) {
-        throw new ErrorHandler(400, "Phone number is required");
-    }
+  if (
+    !phoneNumber ||
+    typeof phoneNumber !== "string" ||
+    validator.isEmpty(phoneNumber.trim())
+  ) {
+    throw new ErrorHandler(400, "Phone number is required");
+  }
 };
+
+export const validateRecipe = (req: Request): void => {
+  const {
+    recipeTitle,
+    difficulty,
+    servings,
+    cuisine,
+    ingredients,
+    preparationTime,
+    cookingTime,
+    instructions,
+    images,
+    description,
+  } = (req.body ?? {}) as Partial<RecipeBody>;
+
+  if (
+    !recipeTitle ||
+    typeof recipeTitle !== "string" ||
+    validator.isEmpty(recipeTitle.trim())
+  ) {
+    throw new ErrorHandler(400, "Recipe title is required");
+  }
+
+  if (!difficulty || !["Easy", "Medium", "Hard"].includes(difficulty)) {
+    throw new ErrorHandler(400, "Valid recipe difficulty is required");
+  }
+
+  if (typeof servings !== "number" || !Number.isInteger(servings) || servings <= 0) {
+    throw new ErrorHandler(400, "Servings must be a positive integer");
+  }
+
+  if (
+    !cuisine ||
+    typeof cuisine !== "string" ||
+    validator.isEmpty(cuisine.trim())
+  ) {
+    throw new ErrorHandler(400, "Cuisine is required");
+  }
+
+  if (!Array.isArray(ingredients) || ingredients.length === 0) {
+    throw new ErrorHandler(400, "At least one ingredient is required");
+  }
+
+  if (
+    typeof preparationTime !== "number" ||
+    !Number.isInteger(preparationTime) ||
+    preparationTime < 0
+  ) {
+    throw new ErrorHandler(400, "Valid preparation time is required");
+  }
+
+  if (typeof cookingTime !== "number" || !Number.isInteger(cookingTime) || cookingTime < 0) {
+    throw new ErrorHandler(400, "Valid cooking time is required");
+  }
+
+  if (!Array.isArray(instructions) || instructions.length === 0) {
+    throw new ErrorHandler(400, "At least one instruction is required");
+  }
+
+  if (
+    images !== undefined &&
+    (!Array.isArray(images) ||
+      !images.every((image) => typeof image === "string"))
+  ) {
+    throw new ErrorHandler(400, "Images must be an array of strings");
+  }
+
+  if (description !== undefined && typeof description !== "string") {
+    throw new ErrorHandler(400, "Description must be a string");
+  }
+};
+
+export const allowedEditRecipe = (req: Request) => {
+    const allowedFields = [
+        "recipeTitle", "difficulty", "servings", "cuisine", "ingredients", "preparationTime", "cookingTime", "instructions"
+    ]
+
+    const updates = Object.keys(req.body ?? {});
+
+    // check if field is allowed or map through each field -> it is exist or not
+    const isValidField = updates.every((f) => allowedFields.includes(f));
+
+    return isValidField;
+}

@@ -4,6 +4,7 @@ const cors = require('cors');
 import { errorMiddleware } from "./src/middleware/errorMiddleware";
 
 import userRoutes from "./src/routes/authRoutes";
+import recipeRoutes from "./src/routes/recipeRoutes";
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.get("/api/health", (req: Request, res: Response) => {
 
 // API routes
 app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/recipes", recipeRoutes);
 
 // Universal 404 handler
 app.all("/{*splat}", (req: Request, res: Response) => {

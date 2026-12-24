@@ -6,6 +6,8 @@ export type ControllerType = (
   next: NextFunction,
 ) => Promise<void | Response<any, Record<string, any>>>;
 
+//* Auth Types
+
 export interface SignupBody {
   username: string;
   email: string;
@@ -34,4 +36,31 @@ export interface AuthenticatedUser {
 
 export interface AuthRequest extends Request {
   user?: AuthenticatedUser;
+}
+
+//* Recipe Types
+
+export interface RecipeIngredient {
+    name: string;
+    quantity: string;
+}
+
+export interface RecipeInstruction {
+    step: number;
+    description: string;
+}
+
+export type RecipeDifficulty = "Easy" | "Medium" | "Hard";
+
+export interface RecipeBody {
+    recipeTitle: string;
+    difficulty: RecipeDifficulty;
+    servings: number;
+    cuisine: string;
+    ingredients: RecipeIngredient[];
+    preparationTime: number;
+    cookingTime: number;
+    instructions: RecipeInstruction[];
+    images?: string[];
+    description?: string;
 }

@@ -3,7 +3,7 @@ import type { NextFunction, Response } from "express";
 const User = require("../models/userModels");
 import type { AuthRequest, UserPayload } from "../types/types";
 
-const authMiddleware = async (
+export const authMiddleware = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction,
@@ -72,6 +72,3 @@ const authMiddleware = async (
   }
 };
 
-module.exports = {
-  authMiddleware,
-};
