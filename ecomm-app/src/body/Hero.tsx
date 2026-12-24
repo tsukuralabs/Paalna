@@ -1,5 +1,14 @@
+import { ChefHat } from 'lucide-react'
 import foodBanner from '../assets/images/food-banner.png'
 import { CommonText } from '../components'
+import {
+    CategoryButton,
+    CommunityButton,
+    DiscoverButton,
+    HomeButton,
+    JoinCommunityButton,
+    LoginButton,
+} from '../components/buttons/Buttons'
 import { colors } from '../theme/colors'
 
 const Hero = () => {
@@ -28,8 +37,49 @@ const Hero = () => {
                 className="absolute inset-x-0 bottom-0 h-20"
             />
 
+            {/* Top header bar */}
+            <header className="relative z-10 flex w-full items-center justify-between gap-4 px-6 pt-4 pb-2 sm:px-10 lg:px-12">
+                <a
+                    href="/"
+                    className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9BD7A]"
+                >
+                    <ChefHat
+                        className="h-8 w-8 shrink-0"
+                        style={{ color: colors.secondary }}
+                        aria-hidden="true"
+                    />
+                    <CommonText
+                        as="span"
+                        family="heading"
+                        weight="bold"
+                        color="textOnDark"
+                        className="text-base leading-[1.05] tracking-tight"
+                        style={{ fontSize: undefined }}
+                    >
+                        Recipe
+                        <br />
+                        Haven
+                    </CommonText>
+                </a>
+
+                <nav
+                    aria-label="Primary"
+                    className="hidden items-center gap-1 md:flex lg:gap-3"
+                >
+                    <HomeButton />
+                    <DiscoverButton />
+                    <CategoryButton />
+                    <CommunityButton />
+                </nav>
+
+                <div className="flex items-center gap-2.5">
+                    <LoginButton className="hidden sm:inline-flex" />
+                    <JoinCommunityButton />
+                </div>
+            </header>
+
             {/* Main hero content */}
-            <div className="relative z-10 w-full px-6 py-10 sm:px-10 md:py-12 lg:my-auto lg:px-12">
+            <div className="relative z-10 w-full px-6 py-6 sm:px-10 md:py-8 lg:my-auto lg:px-12 lg:py-0">
                 <div className="max-w-xl">
                     <CommonText
                         as="h1"
