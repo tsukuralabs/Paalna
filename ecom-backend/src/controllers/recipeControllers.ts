@@ -1,9 +1,10 @@
 import type { Response } from "express";
-import { validateRecipe } from "../helpers/validation";
+import { allowedEditRecipe, validateRecipe } from "../helpers/validation";
 import type { AuthRequest, RecipeBody } from "../types/types";
 import ErrorHandler from "../utils/errorHandler";
 
 import { isDeepStrictEqual } from "node:util";
+import { TryCatch } from "../middleware/errorMiddleware";
 
 const { Recipe } = require("../models/associations");
 
@@ -85,3 +86,164 @@ export const createRecipe = async (req: AuthRequest, res: Response) => {
     });
   }
 };
+
+export const updateRecipe = TryCatch(
+  async (req: AuthRequest, res: Response) => {
+    if (!req.user) {
+      throw new ErrorHandler(401, "Authentication required.");
+    }
+
+    if (!allowedEditRecipe(req)) {
+      throw new ErrorHandler(400, "Invalid fields provided.");
+    }
+
+    const { recipeId } = req.params;
+
+    if (
+      !recipeId ||
+      !Number.isInteger(Number(recipeId)) ||
+      Number(recipeId) <= 0
+    ) {
+      throw new ErrorHandler(400, "Invalid recipe ID.");
+    }
+
+    const updates = req.body ?? {};
+
+    if (Object.keys(updates).length === 0) {
+      throw new ErrorHandler(
+        400,
+        "Please provide at least one field to update.",
+      );
+    }
+
+    const recipe = await Recipe.findByPk(recipeId);
+
+    if (!recipe) {
+      throw new ErrorHandler(404, "Recipe not found.");
+    }
+
+    if (recipe.userId !== req.user.userId) {
+      throw new ErrorHandler(
+        403,
+        "You are not authorized to update this recipe.",
+      );
+    }
+
+    await recipe.update(updates);
+
+    return res.status(200).json({
+      success: true,
+      message: "Recipe updated successfully.",
+      recipe,
+    });
+  },
+);
+
+export const deleteRecipe = TryCatch(
+  async (req: AuthRequest, res: Response) => {
+    if (!req.user) {
+      throw new ErrorHandler(401, "Authentication required.");
+    }
+
+    const { recipeId } = req.params;
+
+    console.log("recipeId", recipeId);
+
+    if (
+      !recipeId ||
+      !Number.isInteger(Number(recipeId)) ||
+      Number(recipeId) <= 0
+    ) {
+      throw new ErrorHandler(400, "Invalid recipe ID.");
+    }
+
+    const recipe = await Recipe.findByPk(recipeId);
+
+    if (!recipe) {
+      throw new ErrorHandler(404, "Recipe not found.");
+    }
+
+    if (recipe.userId !== req.user.userId) {
+      throw new ErrorHandler(
+        403,
+        "You are not authorized to update this recipe.",
+      );
+    }
+
+    await recipe.destroy();
+
+    return res.status(200).json({
+      success: true,
+      message: "Recipe deleted successfully.",
+    });
+  },
+);
+
+export const getRecipe = TryCatch(async (req: AuthRequest, res: Response) => {
+  if (!req.user) {
+    throw new ErrorHandler(401, "Authentication required.");
+  }
+
+  const { recipeId } = req.params;
+
+  if (
+    !recipeId ||
+    !Number.isInteger(Number(recipeId)) ||
+    Number(recipeId) <= 0
+  ) {
+    throw new ErrorHandler(400, "Invalid recipe ID.");
+  }
+
+  const recipe = await Recipe.findByPk(recipeId);
+
+  if (!recipe) {
+    throw new ErrorHandler(404, "Recipe not found.");
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Recipe fetched successfully.",
+    recipe,
+  });
+});
+
+export const getAllRecipes = TryCatch(
+  async (req: AuthRequest, res: Response) => {
+    if (!req.user) {
+      throw new ErrorHandler(401, "Authentication required.");
+    }
+
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
+
+    if (
+      !Number.isInteger(page) ||
+      !Number.isInteger(limit) ||
+      page <= 0 ||
+      limit <= 0 ||
+      limit > 100
+    ) {
+      throw new ErrorHandler(400, "Invalid pagination parameters.");
+    }
+
+    const offset = (page - 1) * limit;
+
+    const { count, rows: recipes } = await Recipe.findAndCountAll({
+      limit,
+      offset,
+      order: [["createdAt", "DESC"]],
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Recipes fetched successfully.",
+      pagination: {
+        totalRecipes: count,
+        currentPage: page,
+        totalPages: Math.ceil(count / limit),
+        pageSize: limit,
+      },
+      recipes,
+    });
+  },
+);
