@@ -32,6 +32,16 @@ export const URL = {
     UPDATE_RECIPE: 'v1/recipes/edit',
     /** DELETE `v1/recipes/delete/:recipeId` */
     DELETE_RECIPE: 'v1/recipes/delete',
+
+    // Review & Rating endpoints
+    /** POST `v1/reviews/recipes/:recipeId` */
+    CREATE_REVIEW: 'v1/reviews/recipes',
+    /** GET `v1/reviews/recipes/:recipeId` */
+    GET_RECIPE_REVIEWS: 'v1/reviews/recipes',
+    /** PATCH `v1/reviews/:reviewId` */
+    UPDATE_REVIEW: 'v1/reviews',
+    /** DELETE `v1/reviews/:reviewId` */
+    DELETE_REVIEW: 'v1/reviews',
 } as const;
 
 export const BASE_URL = API_URL || '';

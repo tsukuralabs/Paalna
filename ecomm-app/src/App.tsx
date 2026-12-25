@@ -1,15 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import './App.css'
 import Auth from './auth/Auth'
+import AddRecipeForm from './body/AddRecipeForm'
 import Favorites from './body/Favorites'
 import Hero from './body/Hero'
 import MyRecipes from './body/MyRecipes'
 import RecipeDetail from './body/RecipeDetail'
 import TrendingRecipes from './body/TrendingRecipes'
 import { CommonText, Sidebar } from './components'
-import { selectIsAuthenticated } from './store/authSlice'
-import { useAppSelector } from './store/hooks'
+import { fetchProfile } from './services/authService'
+import {
+  selectAuthToken,
+  selectAuthUser,
+  selectIsAuthenticated,
+  setUser,
+} from './store/authSlice'
+import { useAppDispatch, useAppSelector } from './store/hooks'
 import { colors } from './theme/colors'
 
 function SectionPlaceholder({
@@ -45,8 +52,33 @@ function SectionPlaceholder({
 }
 
 function App() {
+  const dispatch = useAppDispatch()
   const isAuthenticated = useAppSelector(selectIsAuthenticated)
+  const token = useAppSelector(selectAuthToken)
+  const user = useAppSelector(selectAuthUser)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+
+  useEffect(() => {
+    if (!isAuthenticated || !token) return
+
+    let isCancelled = false
+
+    fetchProfile(token)
+      .then((profileUser) => {
+        if (!isCancelled) {
+          dispatch(setUser(profileUser))
+        }
+      })
+      .catch(() => {
+        // Ignore profile refresh errors; existing auth state remains active
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [dispatch, isAuthenticated, token])
+
+  const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin')
 
   if (!isAuthenticated) {
     return <Auth />
@@ -74,7 +106,21 @@ function App() {
             }
           />
           <Route path="/my-recipes" element={<MyRecipes />} />
+          <Route path="/recipes/new" element={<AddRecipeForm />} />
           <Route path="/recipes/:recipeId" element={<RecipeDetail />} />
+          <Route
+            path="/dashboard"
+            element={
+              isAdmin ? (
+                <SectionPlaceholder
+                  title="Dashboard"
+                  subtitle="Admin overview of users, recipes, and platform activity."
+                />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
           <Route
             path="/favorites"
             element={<Favorites />}

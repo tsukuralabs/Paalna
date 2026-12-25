@@ -1,4 +1,5 @@
 import { BASE_URL, URL } from '../api/endpoints'
+import { readStoredToken } from '../storage/authStorage'
 import type { AuthUser } from '../store/authSlice'
 
 export interface LoginPayload {
@@ -81,4 +82,31 @@ export async function signupUser(
     token: data.token,
     user: data.user,
   }
+}
+
+export async function fetchProfile(token?: string | null): Promise<AuthUser> {
+  const authToken = token ?? readStoredToken()
+  if (!authToken) {
+    throw new Error('Authentication token is required.')
+  }
+
+  const response = await fetch(buildUrl(URL.GET_PROFILE), {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${authToken}`,
+    },
+  })
+
+  const data = await parseJson<{
+    success?: boolean
+    message?: string
+    user?: AuthUser
+  }>(response)
+
+  if (!response.ok || !data.success || !data.user) {
+    throw new Error(data.message || 'Unable to fetch user profile.')
+  }
+
+  return data.user
 }

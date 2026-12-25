@@ -47,6 +47,13 @@ export const authMiddleware = async (
       });
     }
 
+    if (user.isBan) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been banned.",
+      });
+    }
+
     req.user = user;
     return next();
   } catch (err) {

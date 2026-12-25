@@ -1,24 +1,24 @@
 import {
-  Bell,
+  Check,
   ChefHat,
   Clock,
   GripVertical,
   Image as ImageIcon,
+  Leaf,
   ListOrdered,
   Pencil,
   Plus,
-  Search,
   Star,
   Trash2,
   Users,
   UtensilsCrossed,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CommonButton, CommonText } from '../components'
 import { BackButton, PublishRecipeButton } from '../components/buttons/Buttons'
 import { createRecipe, type RecipeDifficulty } from '../services/recipeService'
-import { selectAuthToken, selectAuthUser } from '../store/authSlice'
+import { selectAuthToken } from '../store/authSlice'
 import { useAppSelector } from '../store/hooks'
 import { colors } from '../theme/colors'
 import { cn } from '../utils/cn'
@@ -31,46 +31,112 @@ interface IngredientRow {
   unit: string
 }
 
-const CUISINES = [
-  'North Indian',
-  'South Indian',
-  'Italian',
-  'Asian',
-  'Mexican',
-  'Mediterranean',
-  'American',
-  'Continental',
-]
+interface RecipeDraft {
+  recipeTitle: string
+  cuisine: string
+  difficulty: RecipeDifficulty
+  preparationTime: string
+  cookingTime: string
+  servings: string
+  description: string
+  ingredients: IngredientRow[]
+  instructions: string[]
+  images: string[]
+}
+
+const DRAFT_STORAGE_KEY = 'recipe_haven_draft'
+
+const CUISINE_FLAGS: Record<string, string> = {
+  'North Indian': '🇮🇳',
+  'South Indian': '🇮🇳',
+  Italian: '🇮🇹',
+  Asian: '🥢',
+  Mexican: '🇲🇽',
+  Mediterranean: '🫒',
+  American: '🇺🇸',
+  Continental: '🍽️',
+}
+
+const CUISINES = Object.keys(CUISINE_FLAGS)
 
 const UNITS = ['g', 'kg', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'medium', 'large', 'pcs']
+
+function readSavedDraft(): RecipeDraft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as RecipeDraft
+  } catch {
+    return null
+  }
+}
 
 const AddRecipeForm = () => {
   const navigate = useNavigate()
   const token = useAppSelector(selectAuthToken)
-  const user = useAppSelector(selectAuthUser)
+
+  const [initialDraft] = useState<RecipeDraft | null>(() => readSavedDraft())
 
   const [activeTab, setActiveTab] = useState<FormTab>('ingredients')
-  const [recipeTitle, setRecipeTitle] = useState('')
-  const [cuisine, setCuisine] = useState('North Indian')
-  const [difficulty, setDifficulty] = useState<RecipeDifficulty>('Medium')
-  const [preparationTime, setPreparationTime] = useState('20')
-  const [cookingTime, setCookingTime] = useState('30')
-  const [servings, setServings] = useState('4')
-  const [description, setDescription] = useState('')
+  const [recipeTitle, setRecipeTitle] = useState(initialDraft?.recipeTitle ?? '')
+  const [cuisine, setCuisine] = useState(initialDraft?.cuisine ?? 'North Indian')
+  const [difficulty, setDifficulty] = useState<RecipeDifficulty>(
+    initialDraft?.difficulty ?? 'Medium',
+  )
+  const [preparationTime, setPreparationTime] = useState(
+    initialDraft?.preparationTime ?? '20',
+  )
+  const [cookingTime, setCookingTime] = useState(initialDraft?.cookingTime ?? '30')
+  const [servings, setServings] = useState(initialDraft?.servings ?? '4')
+  const [description, setDescription] = useState(initialDraft?.description ?? '')
 
-  const [ingredients, setIngredients] = useState<IngredientRow[]>([
-    { name: '', quantity: '', unit: 'g' },
-  ])
-  const [instructions, setInstructions] = useState<string[]>([''])
-  const [images, setImages] = useState<string[]>([''])
+  const [ingredients, setIngredients] = useState<IngredientRow[]>(
+    initialDraft?.ingredients?.length
+      ? initialDraft.ingredients
+      : [{ name: '', quantity: '', unit: 'g' }],
+  )
+  const [instructions, setInstructions] = useState<string[]>(
+    initialDraft?.instructions?.length ? initialDraft.instructions : [''],
+  )
+  const [images, setImages] = useState<string[]>(
+    initialDraft?.images?.length ? initialDraft.images : [''],
+  )
 
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [draftSaved, setDraftSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const validImages = images.map((url) => url.trim()).filter(Boolean)
   const previewImage = validImages[0] ?? null
   const totalMinutes = (Number(preparationTime) || 0) + (Number(cookingTime) || 0)
-  const displayName = user?.username || 'Chef'
+
+  useEffect(() => {
+    if (!draftSaved) return
+    const timer = window.setTimeout(() => setDraftSaved(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [draftSaved])
+
+  const handleSaveDraft = () => {
+    const draft: RecipeDraft = {
+      recipeTitle,
+      cuisine,
+      difficulty,
+      preparationTime,
+      cookingTime,
+      servings,
+      description,
+      ingredients,
+      instructions,
+      images,
+    }
+    try {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft))
+      setDraftSaved(true)
+      setError(null)
+    } catch {
+      setError('Unable to save draft locally.')
+    }
+  }
 
   const handleIngredientChange = (
     index: number,
@@ -135,6 +201,11 @@ const AddRecipeForm = () => {
         },
         token,
       )
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY)
+      } catch {
+        // Ignore storage cleanup failures
+      }
       navigate('/my-recipes')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to publish recipe.')
@@ -146,51 +217,15 @@ const AddRecipeForm = () => {
   return (
     <section
       aria-labelledby="create-recipe-heading"
-      className="min-h-screen w-full px-6 py-6 pl-16 sm:px-10 sm:pl-16 lg:px-12 lg:pl-16"
+      className="min-h-screen w-full px-6 py-8 pl-16 sm:px-10 sm:pl-16 lg:px-12 lg:pl-16"
       style={{ backgroundColor: colors.background }}
     >
       <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6">
-        {/* Top Utility Bar (Search + Notifications + Avatar) */}
-        <div className="flex items-center justify-between gap-4">
-          <div
-            className="flex w-full max-w-xl items-center gap-2.5 rounded-full border px-4 py-2"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
-          >
-            <Search className="h-4 w-4 shrink-0" style={{ color: colors.textMuted }} />
-            <input
-              type="search"
-              placeholder="Search recipes..."
-              aria-label="Search recipes"
-              className="w-full bg-transparent text-sm outline-none"
-              style={{ color: colors.text }}
-            />
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/activity')}
-              aria-label="Activity notifications"
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors hover:bg-[#F7EBDD]"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border }}
-            >
-              <Bell className="h-4 w-4" style={{ color: colors.text }} />
-            </button>
-            <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-              style={{ backgroundColor: colors.primary, color: colors.textOnDark }}
-              title={displayName}
-            >
-              {displayName.slice(0, 2).toUpperCase()}
-            </span>
-          </div>
-        </div>
-
         {/* Header Bar */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <BackButton
-              className="border-transparent bg-transparent px-0 hover:bg-transparent"
+              className="h-auto border-transparent bg-transparent px-0 py-0.5 text-sm font-medium shadow-none hover:bg-transparent hover:opacity-75"
               onClick={() => navigate('/my-recipes')}
             >
               Back to My Recipes
@@ -214,13 +249,25 @@ const AddRecipeForm = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {draftSaved && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium"
+                style={{
+                  backgroundColor: '#E8F3EC',
+                  color: colors.primary,
+                }}
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                Draft saved
+              </span>
+            )}
             <CommonButton
               type="button"
               variant="outline"
               size="md"
               className="bg-[#FFFAF4]"
-              onClick={() => navigate('/my-recipes')}
+              onClick={handleSaveDraft}
             >
               Save Draft
             </CommonButton>
@@ -329,19 +376,27 @@ const AddRecipeForm = () => {
                       >
                         Cuisine
                       </label>
-                      <select
-                        id="recipe-cuisine"
-                        value={cuisine}
-                        onChange={(e) => setCuisine(e.target.value)}
-                        className="w-full rounded-lg border bg-white px-2.5 py-2 text-sm outline-none focus:border-[#173B2B]"
-                        style={{ borderColor: colors.border, color: colors.text }}
-                      >
-                        {CUISINES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative flex items-center">
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-2.5 text-sm leading-none"
+                        >
+                          {CUISINE_FLAGS[cuisine] ?? '🍽️'}
+                        </span>
+                        <select
+                          id="recipe-cuisine"
+                          value={cuisine}
+                          onChange={(e) => setCuisine(e.target.value)}
+                          className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          style={{ borderColor: colors.border, color: colors.text }}
+                        >
+                          {CUISINES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
 
                     <div>
@@ -493,7 +548,7 @@ const AddRecipeForm = () => {
               <div className="flex gap-1.5 pl-1">
                 {(
                   [
-                    { id: 'ingredients', label: 'Ingredients', icon: UtensilsCrossed },
+                    { id: 'ingredients', label: 'Ingredients', icon: Leaf },
                     { id: 'instructions', label: 'Instructions', icon: ListOrdered },
                     { id: 'images', label: 'Images', icon: ImageIcon },
                   ] as const
@@ -509,7 +564,7 @@ const AddRecipeForm = () => {
                         'inline-flex cursor-pointer items-center gap-2 rounded-t-xl border border-b-0 px-4 py-2 text-xs font-medium transition-colors sm:text-sm',
                         isActive
                           ? 'bg-[#173B2B] text-[#FFF8EF]'
-                          : 'bg-[#FFFAF4] text-[#211F1A] hover:bg-[#F7EBDD]',
+                          : 'bg-[#F3E7D7] text-[#211F1A] hover:bg-[#EADBC7]',
                       )}
                       style={{ borderColor: isActive ? '#173B2B' : colors.border }}
                     >
@@ -728,12 +783,50 @@ const AddRecipeForm = () => {
           {/* Right Column: Live Recipe Preview */}
           <div className="lg:col-span-5">
             <div
-              className="sticky top-6 space-y-4 rounded-2xl border p-5 sm:p-6"
+              className="sticky top-6 relative space-y-4 overflow-hidden rounded-2xl border p-5 sm:p-6"
               style={{
                 backgroundColor: '#FAF0E2',
                 borderColor: colors.border,
               }}
             >
+              {/* Subtle botanical illustration watermark matching mockup */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 140 140"
+                fill="none"
+                className="pointer-events-none absolute right-2 bottom-2 h-28 w-28 select-none opacity-25"
+              >
+                <path
+                  d="M126 132C112 96 88 68 48 44"
+                  stroke="#7A7062"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M104 98C96 80 100 62 114 50C116 68 112 84 104 98Z"
+                  stroke="#7A7062"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M84 74C66 72 52 78 42 90C58 92 72 86 84 74Z"
+                  stroke="#7A7062"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M68 58C64 42 68 28 80 18C84 32 80 46 68 58Z"
+                  stroke="#7A7062"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M116 116C98 114 82 118 70 128C86 132 102 128 116 116Z"
+                  stroke="#7A7062"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+              </svg>
               <CommonText
                 as="h2"
                 variant="h3"

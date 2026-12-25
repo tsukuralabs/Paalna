@@ -4,6 +4,7 @@ import {
   ChefHat,
   Heart,
   Home,
+  LayoutDashboard,
   LogOut,
   Settings,
   Users,
@@ -18,6 +19,7 @@ import { cn } from '../utils/cn'
 import { CommonText } from './common/CommonText'
 
 type SidebarItemId =
+  | 'dashboard'
   | 'kitchen'
   | 'recipes'
   | 'favorites'
@@ -25,6 +27,18 @@ type SidebarItemId =
   | 'following'
   | 'activity'
   | 'settings'
+
+const ADMIN_DASHBOARD_ITEM: {
+  id: SidebarItemId
+  label: string
+  icon: typeof Home
+  path: string
+} = {
+  id: 'dashboard',
+  label: 'Dashboard',
+  icon: LayoutDashboard,
+  path: '/dashboard',
+}
 
 const NAV_ITEMS: { id: SidebarItemId; label: string; icon: typeof Home; path: string }[] = [
   { id: 'kitchen', label: 'My Kitchen', icon: Home, path: '/' },
@@ -50,6 +64,8 @@ export function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
 
   const displayName = user?.username || 'Chef'
   const handle = `@${displayName.toLowerCase().replace(/\s+/g, '')}`
+  const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin')
+  const visibleNavItems = isAdmin ? [ADMIN_DASHBOARD_ITEM, ...NAV_ITEMS] : NAV_ITEMS
 
   const handleSelect = (item: (typeof NAV_ITEMS)[number]) => {
     navigate(item.path)
@@ -132,7 +148,7 @@ export function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
 
           {/* Navigation Options */}
           <nav className="space-y-1.5">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon
               const isActive =
                 item.path === '/'

@@ -32,6 +32,8 @@ export interface AuthenticatedUser {
   email: string;
   phoneNumber?: string | null;
   isLoggedIn: boolean;
+  isAdmin: boolean;
+  isBan: boolean;
 }
 
 export interface AuthRequest extends Request {

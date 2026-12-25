@@ -61,7 +61,7 @@ const Recipe = sequelize.define(
     },
     dietaryPreference: {
       type: DataTypes.ENUM("Vegetarian", "Non-vegetarian", "Vegan", "Gluten-Free", "Dairy-Free", "Paleo", "Keto", "Other"),
-      allowNull: true,
+      allowNull: false,
     }
   },
   {
