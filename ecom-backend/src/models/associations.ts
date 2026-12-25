@@ -2,32 +2,34 @@ const User = require('../models/userModels');
 const Recipe = require('../models/recipeModels');
 const Favorite = require('../models/favoriteModels');
 const Review = require('../models/reviewModels');
+const Collection = require("../models/collectionModels");
+const CollectionRecipe = require("../models/collectionRecipeModels");
 
 //* ----------One to Many: Recipe ownership-----------//
 User.hasMany(Recipe, {
-    foreignKey: "userId",
-    as: "recipes",
-    onDelete: "CASCADE",
+  foreignKey: "userId",
+  as: "recipes",
+  onDelete: "CASCADE",
 });
 
 Recipe.belongsTo(User, {
-    foreignKey: "userId",
-    as: "author",
+  foreignKey: "userId",
+  as: "author",
 });
 
 //* ----------Many to Many: Favoourites-----------//
 User.belongsToMany(Recipe, {
-    through: "FavouriteRecipes",
-    foreignKey: "userId",
-    otherKey: "recipeId",
-    as: "favouriteRecipes",
+  through: "FavouriteRecipes",
+  foreignKey: "userId",
+  otherKey: "recipeId",
+  as: "favouriteRecipes",
 });
 
 Recipe.belongsToMany(User, {
-    through: "FavouriteRecipes",
-    foreignKey: "recipeId",
-    otherKey: "userId",
-    as: "favouritedBy",
+  through: "FavouriteRecipes",
+  foreignKey: "recipeId",
+  otherKey: "userId",
+  as: "favouritedBy",
 });
 
 //* ----------Many to Many: Favourites-----------//
@@ -91,9 +93,61 @@ Review.belongsTo(Recipe, {
   as: "recipe",
 });
 
+//* ----------One to Many: User & Collections-----------//
+User.hasMany(Collection, {
+  foreignKey: "userId",
+  as: "collections",
+  onDelete: "CASCADE",
+});
+
+Collection.belongsTo(User, {
+  foreignKey: "userId",
+  as: "user",
+});
+
+//* ----------Many to Many: Collections & Recipes-----------//
+Collection.belongsToMany(Recipe, {
+  through: CollectionRecipe,
+  foreignKey: "collectionId",
+  otherKey: "recipeId",
+  as: "recipes",
+});
+
+Recipe.belongsToMany(Collection, {
+  through: CollectionRecipe,
+  foreignKey: "recipeId",
+  otherKey: "collectionId",
+  as: "collections",
+});
+
+//* ----------One to Many: CollectionRecipe-----------//
+Collection.hasMany(CollectionRecipe, {
+  foreignKey: "collectionId",
+  as: "collectionRecipes",
+  onDelete: "CASCADE",
+});
+
+CollectionRecipe.belongsTo(Collection, {
+  foreignKey: "collectionId",
+  as: "collection",
+});
+
+Recipe.hasMany(CollectionRecipe, {
+  foreignKey: "recipeId",
+  as: "collectionRecipes",
+  onDelete: "CASCADE",
+});
+
+CollectionRecipe.belongsTo(Recipe, {
+  foreignKey: "recipeId",
+  as: "recipe",
+});
+
 module.exports = {
-    User,
-    Recipe,
-    Favorite,
-    Review,
+  User,
+  Recipe,
+  Favorite,
+  Review,
+  Collection,
+  CollectionRecipe,
 }

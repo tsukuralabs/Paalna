@@ -11,6 +11,7 @@ import favoriteRoutes from "./src/routes/favoriteRoutes";
 import filterRoutes from "./src/routes/filterRoutes";
 import reviewRoutes from "./src/routes/reviewRoutes";
 import adminRoutes from "./src/routes/adminRoutes";
+import collectionRoutes from "./src/routes/collectionRoutes";
 
 const app = express();
 
@@ -69,9 +70,10 @@ app.use("/api/v1/recipes", recipeRoutes);
 app.use("/api/v1/users", profileRoutes);
 app.use("/api/v1/recipes", searchRoutes);
 app.use("/api/v1/favorites", favoriteRoutes);
-app.use("api/v1/filter", filterRoutes);
+app.use("/api/v1/filter", filterRoutes);
 app.use("/api/v1/reviews", reviewRoutes);
 app.use("/api/v1/admin", adminRoutes);
+app.use("/api/v1/collections", collectionRoutes);
 
 // Universal 404 handler
 app.all("/{*splat}", (req: Request, res: Response) => {
