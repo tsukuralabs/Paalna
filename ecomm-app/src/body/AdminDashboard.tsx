@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { CommonButton, CommonText, Skeleton } from '../components'
+import { CommonButton, CommonText, RecipeImage, Skeleton } from '../components'
 import {
   approveAdminUser,
   deleteAdminRecipe,
@@ -778,7 +778,7 @@ const AdminDashboard = () => {
               ) : (
                 <div className="space-y-4 overflow-y-auto pr-1">
                   {inspectedRecipe.images?.[0] && (
-                    <img
+                    <RecipeImage
                       src={inspectedRecipe.images[0]}
                       alt={inspectedRecipe.recipeTitle}
                       className="aspect-[21/9] w-full rounded-xl object-cover"

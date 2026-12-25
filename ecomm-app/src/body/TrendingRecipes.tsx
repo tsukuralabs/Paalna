@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CardsSkeleton, CommonButton, CommonText } from '../components'
+import { CardsSkeleton, CommonButton, CommonText, RecipeImage } from '../components'
 import {
     FavoriteRecipeButton,
     HighestRatedButton,
@@ -581,22 +581,21 @@ const TrendingRecipes = ({
                                             className="relative aspect-[21/10] w-full overflow-hidden"
                                             style={{ backgroundColor: colors.backgroundAlt }}
                                         >
-                                            {imageUrl ? (
-                                                <img
-                                                    src={imageUrl}
-                                                    alt={recipe.recipeTitle}
-                                                    loading="lazy"
-                                                    className="h-full w-full scale-110 object-cover transition-transform duration-300 group-hover:scale-115"
-                                                />
-                                            ) : (
-                                                <div className="flex h-full w-full items-center justify-center">
-                                                    <UtensilsCrossed
-                                                        className="h-7 w-7 opacity-40"
-                                                        style={{ color: colors.textMuted }}
-                                                        aria-hidden="true"
-                                                    />
-                                                </div>
-                                            )}
+                                            <RecipeImage
+                                                src={imageUrl}
+                                                alt={recipe.recipeTitle}
+                                                loading="lazy"
+                                                className="h-full w-full scale-110 object-cover transition-transform duration-300 group-hover:scale-115"
+                                                fallback={
+                                                    <div className="flex h-full w-full items-center justify-center">
+                                                        <UtensilsCrossed
+                                                            className="h-7 w-7 opacity-40"
+                                                            style={{ color: colors.textMuted }}
+                                                            aria-hidden="true"
+                                                        />
+                                                    </div>
+                                                }
+                                            />
 
                                             {recipe.dietaryPreference && (
                                                 <span

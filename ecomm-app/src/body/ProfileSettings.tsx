@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CardsSkeleton, CommonButton, CommonText } from '../components'
+import { CardsSkeleton, CommonButton, CommonText, RecipeImage } from '../components'
 import { FavoriteRecipeButton } from '../components/buttons/Buttons'
 import { fetchProfile, updateProfile } from '../services/authService'
 import { getUserFavorites, removeFavorite } from '../services/favoriteService'
@@ -442,20 +442,19 @@ const ProfileSettings = () => {
                       className="relative aspect-[21/10] w-full overflow-hidden"
                       style={{ backgroundColor: colors.backgroundAlt }}
                     >
-                      {imageUrl ? (
-                        <img
-                          src={imageUrl}
-                          alt={recipe.recipeTitle}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <UtensilsCrossed
-                            className="h-7 w-7 opacity-40"
-                            style={{ color: colors.textMuted }}
-                          />
-                        </div>
-                      )}
+                      <RecipeImage
+                        src={imageUrl}
+                        alt={recipe.recipeTitle}
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <div className="flex h-full w-full items-center justify-center">
+                            <UtensilsCrossed
+                              className="h-7 w-7 opacity-40"
+                              style={{ color: colors.textMuted }}
+                            />
+                          </div>
+                        }
+                      />
 
                       {activeTab === 'favorites' && (
                         <div className="absolute top-2 right-2">

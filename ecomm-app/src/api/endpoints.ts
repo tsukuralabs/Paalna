@@ -1,4 +1,4 @@
-import { API_URL } from '@env';
+import { API_URL, BASE_URL as ENV_BASE_URL } from '@env';
 
 export const URL = {
     // Health endpoint
@@ -55,6 +55,21 @@ export const URL = {
     ADMIN_USERS: 'v1/admin/users',
     ADMIN_RECIPES: 'v1/admin/recipes',
     ADMIN_REVIEWS: 'v1/admin/reviews',
+
+    // Upload endpoints
+    GENERATE_UPLOAD_URL: 'upload/presigned-url',
+    GENERATE_DOWNLOAD_URL: 'upload/presigned-download-url',
 } as const;
 
-export const BASE_URL = API_URL || '';
+const rawBaseUrl = (ENV_BASE_URL || API_URL || '').replace(/\/+$/, '');
+
+export const BASE_URL = rawBaseUrl
+  ? rawBaseUrl.endsWith('/api')
+    ? rawBaseUrl
+    : `${rawBaseUrl}/api`
+  : '';
+
+export const API_URLS = {
+  GENERATE_UPLOAD_URL: `${BASE_URL}/upload/presigned-url`,
+  GENERATE_DOWNLOAD_URL: `${BASE_URL}/upload/presigned-download-url`,
+} as const;

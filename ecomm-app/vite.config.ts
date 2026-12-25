@@ -6,6 +6,9 @@ import { defineConfig, type Plugin } from 'vite'
 
 dotenv.config()
 
+const resolvedBackendUrl =
+  process.env.BASE_URL ?? process.env.API_URL ?? 'http://16.179.215.71'
+
 function envModulePlugin(): Plugin {
   const virtualId = '@env'
   const resolvedVirtualId = '\0@env'
@@ -17,8 +20,10 @@ function envModulePlugin(): Plugin {
     },
     load(id) {
       if (id === resolvedVirtualId) {
-        const apiUrl = process.env.API_URL ?? 'https://localhost:4000'
-        return `export const API_URL = ${JSON.stringify(apiUrl)};\n`
+        return [
+          `export const BASE_URL = ${JSON.stringify(resolvedBackendUrl)};`,
+          `export const API_URL = ${JSON.stringify(resolvedBackendUrl)};`,
+        ].join('\n')
       }
     },
   }
@@ -26,11 +31,10 @@ function envModulePlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  envPrefix: ['VITE_', 'API_'],
+  envPrefix: ['VITE_', 'API_', 'BASE_'],
   define: {
-    'process.env.API_URL': JSON.stringify(
-      process.env.API_URL ?? 'https://localhost:4000',
-    ),
+    'process.env.BASE_URL': JSON.stringify(resolvedBackendUrl),
+    'process.env.API_URL': JSON.stringify(resolvedBackendUrl),
   },
   devtools: {
     // Remove this `apply` property to enable devtools for build as well

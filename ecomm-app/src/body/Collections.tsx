@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CardsSkeleton, CommonButton, CommonText, Skeleton } from '../components'
+import { CardsSkeleton, CommonButton, CommonText, RecipeImage, Skeleton } from '../components'
 import {
   addRecipeToCollection,
   createCollection,
@@ -622,20 +622,19 @@ const Collections = () => {
                               className="relative aspect-[21/10] w-full cursor-pointer overflow-hidden"
                               style={{ backgroundColor: colors.backgroundAlt }}
                             >
-                              {imageUrl ? (
-                                <img
-                                  src={imageUrl}
-                                  alt={recipe.recipeTitle}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center">
-                                  <UtensilsCrossed
-                                    className="h-6 w-6 opacity-40"
-                                    style={{ color: colors.textMuted }}
-                                  />
-                                </div>
-                              )}
+                              <RecipeImage
+                                src={imageUrl}
+                                alt={recipe.recipeTitle}
+                                className="h-full w-full object-cover"
+                                fallback={
+                                  <div className="flex h-full w-full items-center justify-center">
+                                    <UtensilsCrossed
+                                      className="h-6 w-6 opacity-40"
+                                      style={{ color: colors.textMuted }}
+                                    />
+                                  </div>
+                                }
+                              />
                             </div>
 
                             <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">

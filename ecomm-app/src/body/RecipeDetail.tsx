@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { CommonButton, CommonText, Skeleton } from '../components'
+import { CommonButton, CommonText, RecipeImage, Skeleton } from '../components'
 import { BackButton, FavoriteRecipeButton } from '../components/buttons/Buttons'
 import {
   addRecipeToCollection,
@@ -797,21 +797,21 @@ const RecipeDetail = () => {
             boxShadow: `0 6px 20px ${colors.shadow}`,
           }}
         >
-          {mainImage ? (
-            <img
-              src={mainImage}
-              alt={recipe.recipeTitle}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <UtensilsCrossed
-                className="h-12 w-12 opacity-40"
-                style={{ color: colors.textMuted }}
-                aria-hidden="true"
-              />
-            </div>
-          )}
+          <RecipeImage
+            src={mainImage}
+            alt={recipe.recipeTitle}
+            loading="eager"
+            className="h-full w-full object-cover"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center">
+                <UtensilsCrossed
+                  className="h-12 w-12 opacity-40"
+                  style={{ color: colors.textMuted }}
+                  aria-hidden="true"
+                />
+              </div>
+            }
+          />
 
           <div className="absolute top-4 right-4">
             <FavoriteRecipeButton
@@ -841,7 +841,7 @@ const RecipeDetail = () => {
                 className="aspect-[16/10] overflow-hidden rounded-xl border"
                 style={{ borderColor: colors.border, backgroundColor: colors.backgroundAlt }}
               >
-                <img
+                <RecipeImage
                   src={imgUrl}
                   alt={`${recipe.recipeTitle} photo ${idx + 2}`}
                   className="h-full w-full object-cover"

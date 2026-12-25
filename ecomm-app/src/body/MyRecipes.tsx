@@ -1,7 +1,7 @@
 import { Pencil, Star, Trash2, UtensilsCrossed } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CardsSkeleton, CommonButton, CommonText } from '../components'
+import { CardsSkeleton, CommonButton, CommonText, RecipeImage } from '../components'
 import { AddRecipeButton } from '../components/buttons/Buttons'
 import { deleteRecipe, getUserRecipes, type Recipe } from '../services/recipeService'
 import { selectAuthToken, selectAuthUser } from '../store/authSlice'
@@ -181,22 +181,21 @@ const MyRecipes = () => {
                       className="relative aspect-[21/10] w-full overflow-hidden"
                       style={{ backgroundColor: colors.backgroundAlt }}
                     >
-                      {imageUrl ? (
-                        <img
-                          src={imageUrl}
-                          alt={recipe.recipeTitle}
-                          loading="lazy"
-                          className="h-full w-full scale-110 object-cover transition-transform duration-300 group-hover:scale-115"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <UtensilsCrossed
-                            className="h-7 w-7 opacity-40"
-                            style={{ color: colors.textMuted }}
-                            aria-hidden="true"
-                          />
-                        </div>
-                      )}
+                      <RecipeImage
+                        src={imageUrl}
+                        alt={recipe.recipeTitle}
+                        loading="lazy"
+                        className="h-full w-full scale-110 object-cover transition-transform duration-300 group-hover:scale-115"
+                        fallback={
+                          <div className="flex h-full w-full items-center justify-center">
+                            <UtensilsCrossed
+                              className="h-7 w-7 opacity-40"
+                              style={{ color: colors.textMuted }}
+                              aria-hidden="true"
+                            />
+                          </div>
+                        }
+                      />
 
                       {recipe.dietaryPreference && (
                         <span

@@ -10,6 +10,10 @@ export {
   type TextVariant,
 } from './common/CommonText'
 export {
+  RecipeImage,
+  type RecipeImageProps,
+} from './common/RecipeImage'
+export {
   ButtonSkeleton,
   type ButtonSkeletonProps,
 } from './skeletons/ButtonSkeleton'

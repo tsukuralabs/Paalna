@@ -12,12 +12,20 @@ import filterRoutes from "./src/routes/filterRoutes";
 import reviewRoutes from "./src/routes/reviewRoutes";
 import adminRoutes from "./src/routes/adminRoutes";
 import collectionRoutes from "./src/routes/collectionRoutes";
+import uploadRoutes from "./src/routes/uploadRoutes";
 
 const app = express();
 
+const clientOrigins = (process.env.CLIENT_URL ?? '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 const allowedOrigins = new Set(
   [
-    process.env.CLIENT_URL,
+    ...clientOrigins,
+    "http://16.179.215.71",
+    "https://16.179.215.71",
     "http://localhost:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5173",
@@ -83,6 +91,7 @@ app.use("/api/v1/filter", filterRoutes);
 app.use("/api/v1/reviews", reviewRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/collections", collectionRoutes);
+app.use("/api/upload", uploadRoutes);
 
 // Universal 404 handler
 app.all("/{*splat}", (req: Request, res: Response) => {

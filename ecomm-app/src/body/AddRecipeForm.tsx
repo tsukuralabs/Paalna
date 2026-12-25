@@ -11,12 +11,13 @@ import {
   Sparkles,
   Star,
   Trash2,
+  Upload,
   Users,
   UtensilsCrossed,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { CommonButton, CommonText, Skeleton } from '../components'
+import { CommonButton, CommonText, RecipeImage, Skeleton } from '../components'
 import { BackButton, PublishRecipeButton } from '../components/buttons/Buttons'
 import {
   createRecipe,
@@ -27,6 +28,7 @@ import {
   type Recipe,
   type RecipeDifficulty,
 } from '../services/recipeService'
+import { uploadRecipeImage } from '../services/uploadService'
 import { selectAuthToken } from '../store/authSlice'
 import { useAppSelector } from '../store/hooks'
 import { colors } from '../theme/colors'
@@ -203,8 +205,11 @@ const AddRecipeForm = () => {
   )
 
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [localPreviews, setLocalPreviews] = useState<Record<string, string>>({})
   const [draftSaved, setDraftSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (!isEditMode || !recipeId || preloadedRecipe) return
@@ -291,6 +296,36 @@ const AddRecipeForm = () => {
 
   const handleImageChange = (index: number, value: string) => {
     setImages((prev) => prev.map((url, idx) => (idx === index ? value : url)))
+  }
+
+  const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    setError(null)
+    setIsUploadingImage(true)
+
+    try {
+      const uploadedKeys: string[] = []
+      const previewEntries: Record<string, string> = {}
+
+      for (const file of Array.from(files)) {
+        const { key } = await uploadRecipeImage(file, token)
+        uploadedKeys.push(key)
+        previewEntries[key] = URL.createObjectURL(file)
+      }
+
+      setLocalPreviews((prev) => ({ ...prev, ...previewEntries }))
+      setImages((prev) => {
+        const existing = prev.map((v) => v.trim()).filter(Boolean)
+        return [...existing, ...uploadedKeys]
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload image to S3.')
+    } finally {
+      setIsUploadingImage(false)
+      e.target.value = ''
+    }
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -446,7 +481,7 @@ const AddRecipeForm = () => {
                 Save Draft
               </CommonButton>
             )}
-            <PublishRecipeButton isLoading={isSubmitting}>
+            <PublishRecipeButton isLoading={isSubmitting} disabled={isUploadingImage}>
               {isEditMode ? 'Save Changes' : 'Publish Recipe'}
             </PublishRecipeButton>
           </div>
@@ -499,8 +534,8 @@ const AddRecipeForm = () => {
                   }}
                 >
                   {previewImage ? (
-                    <img
-                      src={previewImage}
+                    <RecipeImage
+                      src={localPreviews[previewImage] ?? previewImage}
                       alt="Recipe cover preview"
                       className="h-full w-full object-cover"
                     />
@@ -935,22 +970,67 @@ const AddRecipeForm = () => {
                 )}
 
                 {activeTab === 'images' && (
-                  <div className="space-y-3">
-                    <div>
-                      <CommonText as="h3" variant="h3" weight="bold" color="text">
-                        Recipe Image URLs
-                      </CommonText>
-                      <CommonText variant="caption" color="textSecondary">
-                        Paste direct image URLs (saved directly in the database)
-                      </CommonText>
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <CommonText as="h3" variant="h3" weight="bold" color="text">
+                          Recipe Images (S3 Upload)
+                        </CommonText>
+                        <CommonText variant="caption" color="textSecondary">
+                          Upload images directly to S3 — only the permanent S3 key is saved in the database
+                        </CommonText>
+                      </div>
+
+                      <div>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                          multiple
+                          onChange={(e) => void handleFileUpload(e)}
+                          className="hidden"
+                        />
+                        <CommonButton
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          isLoading={isUploadingImage}
+                          leftIcon={<Upload className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          {isUploadingImage ? 'Uploading...' : 'Upload to S3'}
+                        </CommonButton>
+                      </div>
                     </div>
 
                     <div className="space-y-2.5">
                       {images.map((url, idx) => (
                         <div key={idx} className="flex items-center gap-2">
+                          <div
+                            className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border"
+                            style={{
+                              borderColor: colors.border,
+                              backgroundColor: colors.backgroundAlt,
+                            }}
+                          >
+                            {url.trim() ? (
+                              <RecipeImage
+                                src={localPreviews[url.trim()] ?? url.trim()}
+                                alt={`Image ${idx + 1}`}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center">
+                                <ImageIcon
+                                  className="h-4 w-4 opacity-40"
+                                  style={{ color: colors.textMuted }}
+                                />
+                              </div>
+                            )}
+                          </div>
                           <input
-                            type="url"
-                            placeholder="https://example.com/recipe-photo.jpg"
+                            type="text"
+                            placeholder="S3 key (e.g. recipes/1/photo.jpg) or image URL"
                             value={url}
                             onChange={(e) => handleImageChange(idx, e.target.value)}
                             className="flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#173B2B]"
@@ -965,7 +1045,7 @@ const AddRecipeForm = () => {
                                   : [''],
                               )
                             }
-                            aria-label="Remove image URL"
+                            aria-label="Remove image"
                             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#B84D3D] hover:bg-[#FDECEC]"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -980,7 +1060,7 @@ const AddRecipeForm = () => {
                       leftIcon={<Plus className="h-3.5 w-3.5" />}
                       onClick={() => setImages((prev) => [...prev, ''])}
                     >
-                      Add Image URL
+                      Add Image Key / URL
                     </CommonButton>
                   </div>
                 )}
@@ -1061,8 +1141,8 @@ const AddRecipeForm = () => {
                 style={{ backgroundColor: colors.backgroundAlt }}
               >
                 {previewImage ? (
-                  <img
-                    src={previewImage}
+                  <RecipeImage
+                    src={localPreviews[previewImage] ?? previewImage}
                     alt={recipeTitle || 'Recipe preview'}
                     className="h-full w-full object-cover"
                   />

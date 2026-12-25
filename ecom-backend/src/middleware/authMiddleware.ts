@@ -26,7 +26,7 @@ export const authMiddleware = async (
       });
     }
 
-    const secret = process.env.JWT_SECRET;
+    const secret = process.env.JWT_SECRET?.trim();
     if (!secret) {
       return res.status(500).json({
         success: false,

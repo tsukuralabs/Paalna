@@ -1,4 +1,6 @@
-require('dotenv').config();
+import path from "node:path";
+import dotenv from "dotenv";
+dotenv.config({ path: path.resolve(__dirname, ".env") });
 
 const app = require('./app');
 const sequelize = require('./src/config/db');
@@ -9,6 +11,12 @@ const PORT = process.env.PORT || 4000;
 
 const startServer = async () => {
   try {
+    if (!process.env.JWT_SECRET?.trim()) {
+      throw new Error(
+        "JWT_SECRET is not configured. Set JWT_SECRET in ecom-backend/.env or environment variables.",
+      );
+    }
+
     await sequelize.authenticate();
     console.log('Database connected successfully!');
 
