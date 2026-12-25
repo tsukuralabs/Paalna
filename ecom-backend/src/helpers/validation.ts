@@ -305,3 +305,79 @@ export const validateProfileUpdate = (req: Request) => {
 
   return updates;
 };
+
+export const validateIdParam = (
+  value: string | string[] | undefined,
+  label: string,
+): number => {
+  if (
+    !value ||
+    typeof value !== "string" ||
+    !validator.isInt(value, { min: 1 })
+  ) {
+    throw new ErrorHandler(400, `Invalid ${label}.`);
+  }
+
+  return Number(value);
+};
+
+export const validateReviewInput = (req: Request) => {
+  const { rating, comment } = req.body ?? {};
+
+  if (
+    typeof rating !== "number" ||
+    !Number.isInteger(rating) ||
+    rating < 1 ||
+    rating > 5
+  ) {
+    throw new ErrorHandler(400, "Rating must be an integer between 1 and 5.");
+  }
+
+  if (comment !== undefined && typeof comment !== "string") {
+    throw new ErrorHandler(400, "Comment must be a string.");
+  }
+
+  return {
+    rating,
+    comment: typeof comment === "string" ? comment.trim() : undefined,
+  };
+};
+
+export const validateReviewUpdate = (req: Request) => {
+  const body = req.body ?? {};
+  const allowedFields = ["rating", "comment"];
+  const keys = Object.keys(body);
+
+  const invalidFields = keys.filter((key) => !allowedFields.includes(key));
+  if (invalidFields.length > 0) {
+    throw new ErrorHandler(400, "Invalid fields provided.");
+  }
+
+  if (keys.length === 0) {
+    throw new ErrorHandler(400, "Please provide at least one field to update.");
+  }
+
+  const updates: { rating?: number; comment?: string | null } = {};
+
+  if ("rating" in body) {
+    if (
+      typeof body.rating !== "number" ||
+      !Number.isInteger(body.rating) ||
+      body.rating < 1 ||
+      body.rating > 5
+    ) {
+      throw new ErrorHandler(400, "Rating must be an integer between 1 and 5.");
+    }
+    updates.rating = body.rating;
+  }
+
+  if ("comment" in body) {
+    if (body.comment !== null && typeof body.comment !== "string") {
+      throw new ErrorHandler(400, "Comment must be a string.");
+    }
+    updates.comment =
+      typeof body.comment === "string" ? body.comment.trim() : null;
+  }
+
+  return updates;
+};

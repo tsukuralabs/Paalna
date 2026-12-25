@@ -9,6 +9,7 @@ import ErrorHandler from "../utils/errorHandler";
 
 import { isDeepStrictEqual } from "node:util";
 import { TryCatch } from "../middleware/errorMiddleware";
+import { Op } from "sequelize";
 
 const { Recipe } = require("../models/associations");
 
@@ -238,3 +239,47 @@ export const getAllRecipes = TryCatch(
     });
   },
 );
+
+export const filterRecipe = TryCatch(async (req: AuthRequest, res: Response) => {
+  if (!req.user) {
+    throw new ErrorHandler(401, "Authentication required.");
+  }
+
+  const {
+    dietaryPreference,
+    difficulty,
+    preparationTime,
+  } = req.query;
+
+  const where: any = {
+    userId: req.user?.userId,
+  };
+
+  // Dietary preference filter
+  if (dietaryPreference && typeof dietaryPreference === "string") {
+    where.dietaryPreference = dietaryPreference;
+  }
+
+  // Difficulty filter
+  if (difficulty && typeof difficulty === "string") {
+    where.difficulty = difficulty;
+  }
+
+  // Preparation time filter
+  if (preparationTime) {
+    where.preparationTime = Number(preparationTime);
+  }
+
+  const { count, rows } = await Recipe.findAndCountAll({
+    where,
+    order: [["createdAt", "DESC"]],
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Recipes filtered successfully.",
+    totalRecipes: count,
+    recipes: rows,
+  });
+});
+
