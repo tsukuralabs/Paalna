@@ -7,8 +7,10 @@ import AdminDashboard from './body/AdminDashboard'
 import Favorites from './body/Favorites'
 import Hero from './body/Hero'
 import MyRecipes from './body/MyRecipes'
+import ProfileSettings from './body/ProfileSettings'
 import RecipeDetail from './body/RecipeDetail'
 import TrendingRecipes from './body/TrendingRecipes'
+import Collections from './body/Collections'
 import { CommonText, Sidebar } from './components'
 import { fetchProfile } from './services/authService'
 import {
@@ -59,6 +61,7 @@ function App() {
   const token = useAppSelector(selectAuthToken)
   const user = useAppSelector(selectAuthUser)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [selectedHeroCategory, setSelectedHeroCategory] = useState<string>('All')
 
   useEffect(() => {
     if (!isAuthenticated || !token) return
@@ -111,13 +114,18 @@ function App() {
                     <Hero
                       isSidebarOpen={isSidebarOpen}
                       onOpenSidebar={() => setIsSidebarOpen(true)}
+                      onSelectCategory={(cat) => setSelectedHeroCategory(cat)}
                     />
-                    <TrendingRecipes />
+                    <TrendingRecipes
+                      category={selectedHeroCategory}
+                      onCategoryChange={setSelectedHeroCategory}
+                    />
                   </>
                 }
               />
               <Route path="/my-recipes" element={<MyRecipes />} />
               <Route path="/recipes/new" element={<AddRecipeForm />} />
+              <Route path="/recipes/:recipeId/edit" element={<AddRecipeForm />} />
               <Route path="/recipes/:recipeId" element={<RecipeDetail />} />
               <Route
                 path="/dashboard"
@@ -127,15 +135,7 @@ function App() {
                 path="/favorites"
                 element={<Favorites />}
               />
-              <Route
-                path="/collections"
-                element={
-                  <SectionPlaceholder
-                    title="Collections"
-                    subtitle="Organize your favorite recipes into curated collections."
-                  />
-                }
-              />
+              <Route path="/collections" element={<Collections />} />
               <Route
                 path="/following"
                 element={
@@ -154,15 +154,8 @@ function App() {
                   />
                 }
               />
-              <Route
-                path="/settings"
-                element={
-                  <SectionPlaceholder
-                    title="Settings"
-                    subtitle="Manage your account preferences and profile."
-                  />
-                }
-              />
+              <Route path="/settings" element={<ProfileSettings />} />
+              <Route path="/profile" element={<ProfileSettings />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

@@ -1,8 +1,12 @@
 import {
+  Bookmark,
+  Check,
   ChefHat,
   Clock,
+  FolderPlus,
   MessageSquare,
   Pencil,
+  Plus,
   Star,
   Trash2,
   Utensils,
@@ -12,8 +16,15 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CommonButton, CommonText, Skeleton } from '../components'
 import { BackButton, FavoriteRecipeButton } from '../components/buttons/Buttons'
-import { addFavorite, removeFavorite } from '../services/favoriteService'
-import { getRecipeById, type Recipe } from '../services/recipeService'
+import {
+  addRecipeToCollection,
+  createCollection,
+  getMyCollections,
+  removeRecipeFromCollection,
+  type RecipeCollection,
+} from '../services/collectionService'
+import { addFavorite, getFavoriteRecipes, removeFavorite } from '../services/favoriteService'
+import { deleteRecipe, getRecipeById, type Recipe } from '../services/recipeService'
 import {
   createReview,
   deleteReview,
@@ -144,7 +155,22 @@ const RecipeDetail = () => {
   const [fetchedRecipe, setFetchedRecipe] = useState<Recipe | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(!preloadedRecipe)
   const [error, setError] = useState<string | null>(null)
-  const [isFavorited, setIsFavorited] = useState<boolean>(Boolean(state?.isFavorited))
+  const [isFavorited, setIsFavorited] = useState<boolean>(
+    Boolean(state?.isFavorited ?? preloadedRecipe?.isFavorite),
+  )
+
+  const [isDeletingRecipe, setIsDeletingRecipe] = useState<boolean>(false)
+  const [confirmDeleteRecipe, setConfirmDeleteRecipe] = useState<boolean>(false)
+  const [recipeActionError, setRecipeActionError] = useState<string | null>(null)
+
+  const [collectionsOpen, setCollectionsOpen] = useState<boolean>(false)
+  const [collections, setCollections] = useState<RecipeCollection[]>([])
+  const [collectionsLoading, setCollectionsLoading] = useState<boolean>(false)
+  const [collectionBusyId, setCollectionBusyId] = useState<number | null>(null)
+  const [newCollectionName, setNewCollectionName] = useState<string>('')
+  const [isCreatingCollection, setIsCreatingCollection] = useState<boolean>(false)
+  const [collectionMessage, setCollectionMessage] = useState<string | null>(null)
+  const [collectionError, setCollectionError] = useState<string | null>(null)
 
   const [reviews, setReviews] = useState<RecipeReview[]>([])
   const [reviewsPagination, setReviewsPagination] = useState<ReviewPagination | null>(null)
@@ -171,28 +197,43 @@ const RecipeDetail = () => {
   const recipe = preloadedRecipe ?? fetchedRecipe
 
   useEffect(() => {
-    if (preloadedRecipe || !recipeId) return
+    if (!recipeId) return
 
     let isCancelled = false
 
-    getRecipeById(recipeId, token)
-      .then((response) => {
-        if (isCancelled) return
-        setFetchedRecipe(response.recipe)
-        setError(null)
-      })
-      .catch((err) => {
-        if (isCancelled) return
-        setError(err instanceof Error ? err.message : 'Unable to load recipe details.')
-      })
-      .finally(() => {
-        if (!isCancelled) setIsLoading(false)
-      })
+    if (!preloadedRecipe) {
+      getRecipeById(recipeId, token)
+        .then((response) => {
+          if (isCancelled) return
+          setFetchedRecipe(response.recipe)
+          if (typeof response.recipe.isFavorite === 'boolean') {
+            setIsFavorited(response.recipe.isFavorite)
+          }
+          setError(null)
+        })
+        .catch((err) => {
+          if (isCancelled) return
+          setError(err instanceof Error ? err.message : 'Unable to load recipe details.')
+        })
+        .finally(() => {
+          if (!isCancelled) setIsLoading(false)
+        })
+    } else if (state?.isFavorited === undefined && preloadedRecipe.isFavorite === undefined) {
+      getFavoriteRecipes(token)
+        .then((res) => {
+          if (isCancelled) return
+          const matched = res.recipes.some(
+            (fav) => String(fav.recipeId) === String(recipeId),
+          )
+          setIsFavorited(matched)
+        })
+        .catch(() => undefined)
+    }
 
     return () => {
       isCancelled = true
     }
-  }, [preloadedRecipe, recipeId, token])
+  }, [preloadedRecipe, recipeId, token, state?.isFavorited])
 
   useEffect(() => {
     if (!recipeId) return
@@ -380,6 +421,114 @@ const RecipeDetail = () => {
     }
   }
 
+  const handleToggleCollections = async () => {
+    const nextOpen = !collectionsOpen
+    setCollectionsOpen(nextOpen)
+    setCollectionError(null)
+    setCollectionMessage(null)
+
+    if (nextOpen && collections.length === 0) {
+      setCollectionsLoading(true)
+      try {
+        const res = await getMyCollections({ page: 1, limit: 50 }, token)
+        setCollections(res.collections)
+      } catch (err) {
+        setCollectionError(
+          err instanceof Error ? err.message : 'Unable to load collections.',
+        )
+      } finally {
+        setCollectionsLoading(false)
+      }
+    }
+  }
+
+  const handleToggleRecipeInCollection = async (collection: RecipeCollection) => {
+    if (!recipe) return
+    setCollectionError(null)
+    setCollectionMessage(null)
+    setCollectionBusyId(collection.collectionId)
+
+    const isInCollection = Boolean(
+      collection.recipes?.some((r) => Number(r.recipeId) === Number(recipe.recipeId)),
+    )
+
+    try {
+      if (isInCollection) {
+        await removeRecipeFromCollection(collection.collectionId, recipe.recipeId, token)
+        setCollections((prev) =>
+          prev.map((c) =>
+            c.collectionId === collection.collectionId
+              ? {
+                  ...c,
+                  recipes: (c.recipes ?? []).filter(
+                    (r) => Number(r.recipeId) !== Number(recipe.recipeId),
+                  ),
+                }
+              : c,
+          ),
+        )
+        setCollectionMessage(`Removed from "${collection.collectionName}".`)
+      } else {
+        await addRecipeToCollection(collection.collectionId, recipe.recipeId, token)
+        setCollections((prev) =>
+          prev.map((c) =>
+            c.collectionId === collection.collectionId
+              ? { ...c, recipes: [...(c.recipes ?? []), recipe] }
+              : c,
+          ),
+        )
+        setCollectionMessage(`Saved to "${collection.collectionName}".`)
+      }
+    } catch (err) {
+      setCollectionError(
+        err instanceof Error ? err.message : 'Failed to update collection.',
+      )
+    } finally {
+      setCollectionBusyId(null)
+    }
+  }
+
+  const handleCreateCollectionAndSave = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!recipe) return
+    const trimmed = newCollectionName.trim()
+    if (!trimmed) return
+
+    setCollectionError(null)
+    setCollectionMessage(null)
+    setIsCreatingCollection(true)
+    try {
+      const created = await createCollection(
+        { collectionName: trimmed, recipeId: recipe.recipeId },
+        token,
+      )
+      setCollections((prev) => [{ ...created, recipes: [recipe] }, ...prev])
+      setNewCollectionName('')
+      setCollectionMessage(`Created "${created.collectionName}" and saved recipe.`)
+    } catch (err) {
+      setCollectionError(
+        err instanceof Error ? err.message : 'Failed to create collection.',
+      )
+    } finally {
+      setIsCreatingCollection(false)
+    }
+  }
+
+  const handleDeleteCurrentRecipe = async () => {
+    if (!recipe) return
+    setRecipeActionError(null)
+    setIsDeletingRecipe(true)
+    try {
+      await deleteRecipe(recipe.recipeId, token)
+      navigate('/my-recipes')
+    } catch (err) {
+      setRecipeActionError(
+        err instanceof Error ? err.message : 'Failed to delete recipe.',
+      )
+      setIsDeletingRecipe(false)
+    }
+  }
+
   if (isLoading) {
     return (
       <section
@@ -426,20 +575,218 @@ const RecipeDetail = () => {
   }
 
   const mainImage = recipe.images?.[0] ?? null
+  const extraImages = (recipe.images ?? []).slice(1).filter(Boolean)
   const totalTime = (Number(recipe.preparationTime) || 0) + (Number(recipe.cookingTime) || 0)
-  const authorName = recipe.user?.username || recipe.authorName || `Chef #${recipe.userId}`
+  const authorName =
+    recipe.author?.username ||
+    recipe.user?.username ||
+    recipe.authorName ||
+    `Chef #${recipe.userId}`
   const authorAvatar = recipe.user?.avatar || recipe.user?.profileImage || recipe.authorAvatar || null
+  const isOwner = currentUserId !== null && Number(recipe.userId) === currentUserId
   const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : []
   const instructions = Array.isArray(recipe.instructions) ? recipe.instructions : []
 
   return (
     <section
       aria-labelledby="recipe-detail-heading"
-      className="min-h-screen w-full px-6 py-8 sm:px-10 lg:px-16"
+      className="min-h-screen w-full px-6 py-8 pl-16 sm:px-10 sm:pl-16 lg:px-16"
       style={{ backgroundColor: colors.background }}
     >
       <div className="mx-auto max-w-4xl space-y-6">
-        <BackButton onClick={() => navigate(-1)} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <BackButton onClick={() => navigate(-1)} />
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Save to Collection */}
+            <div className="relative">
+              <CommonButton
+                type="button"
+                variant="outline"
+                size="sm"
+                className="bg-[#FFFAF4]"
+                leftIcon={<Bookmark className="h-4 w-4" aria-hidden="true" />}
+                onClick={handleToggleCollections}
+              >
+                Save to Collection
+              </CommonButton>
+
+              {collectionsOpen && (
+                <div
+                  className="absolute right-0 z-30 mt-2 w-72 rounded-2xl border p-4 shadow-xl"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <div className="mb-2 flex items-center justify-between">
+                    <CommonText as="span" variant="label" weight="bold" color="text">
+                      Your Collections
+                    </CommonText>
+                    <button
+                      type="button"
+                      onClick={() => setCollectionsOpen(false)}
+                      className="cursor-pointer text-xs text-[#665F55] hover:text-[#211F1A]"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  {collectionError && (
+                    <p className="mb-2 text-xs font-medium text-[#B84D3D]">
+                      {collectionError}
+                    </p>
+                  )}
+                  {collectionMessage && (
+                    <p className="mb-2 text-xs font-medium text-[#3F7650]">
+                      {collectionMessage}
+                    </p>
+                  )}
+
+                  {collectionsLoading ? (
+                    <div className="space-y-2 py-2">
+                      <Skeleton rounded="md" className="h-8 w-full" />
+                      <Skeleton rounded="md" className="h-8 w-full" />
+                    </div>
+                  ) : (
+                    <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                      {collections.length === 0 ? (
+                        <p className="py-2 text-xs text-[#665F55]">
+                          No collections yet. Create one below!
+                        </p>
+                      ) : (
+                        collections.map((col) => {
+                          const hasRecipe = Boolean(
+                            col.recipes?.some(
+                              (r) => Number(r.recipeId) === Number(recipe.recipeId),
+                            ),
+                          )
+                          return (
+                            <button
+                              key={col.collectionId}
+                              type="button"
+                              disabled={collectionBusyId === col.collectionId}
+                              onClick={() => handleToggleRecipeInCollection(col)}
+                              className="flex w-full cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-[#F7EBDD] disabled:opacity-50"
+                              style={{
+                                borderColor: hasRecipe ? colors.primary : colors.border,
+                                backgroundColor: hasRecipe ? '#E8F3EC' : '#FFFFFF',
+                                color: colors.text,
+                              }}
+                            >
+                              <span className="truncate">{col.collectionName}</span>
+                              {hasRecipe ? (
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0 text-[#173B2B]"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Plus
+                                  className="h-3.5 w-3.5 shrink-0 text-[#665F55]"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          )
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={handleCreateCollectionAndSave}
+                    className="mt-3 flex items-center gap-1.5 border-t pt-3"
+                    style={{ borderColor: colors.border }}
+                  >
+                    <input
+                      type="text"
+                      value={newCollectionName}
+                      onChange={(e) => setNewCollectionName(e.target.value)}
+                      placeholder="New collection..."
+                      className="min-w-0 flex-1 rounded-lg border bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#173B2B]"
+                      style={{ borderColor: colors.border }}
+                    />
+                    <CommonButton
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      isLoading={isCreatingCollection}
+                      leftIcon={<FolderPlus className="h-3.5 w-3.5" />}
+                    >
+                      Add
+                    </CommonButton>
+                  </form>
+                </div>
+              )}
+            </div>
+
+            {isOwner && (
+              <>
+                <CommonButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() =>
+                    navigate(`/recipes/${recipe.recipeId}/edit`, {
+                      state: { recipe },
+                    })
+                  }
+                >
+                  Edit
+                </CommonButton>
+
+                {confirmDeleteRecipe ? (
+                  <div className="flex items-center gap-1.5">
+                    <CommonButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setConfirmDeleteRecipe(false)}
+                    >
+                      Cancel
+                    </CommonButton>
+                    <CommonButton
+                      type="button"
+                      variant="accent"
+                      size="sm"
+                      className="bg-[#B84D3D] hover:bg-[#9c3e30]"
+                      isLoading={isDeletingRecipe}
+                      onClick={handleDeleteCurrentRecipe}
+                    >
+                      Confirm Delete
+                    </CommonButton>
+                  </div>
+                ) : (
+                  <CommonButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="border-[#E5D7C6] text-[#B84D3D] hover:bg-[#FDECEC]"
+                    leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    onClick={() => setConfirmDeleteRecipe(true)}
+                  >
+                    Delete
+                  </CommonButton>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {recipeActionError && (
+          <div
+            role="alert"
+            className="rounded-xl border px-4 py-3 text-sm font-medium"
+            style={{
+              backgroundColor: '#FDECEC',
+              borderColor: colors.error,
+              color: colors.error,
+            }}
+          >
+            {recipeActionError}
+          </div>
+        )}
 
         {/* Banner Image */}
         <div
@@ -485,6 +832,24 @@ const RecipeDetail = () => {
             />
           </div>
         </div>
+
+        {extraImages.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {extraImages.map((imgUrl, idx) => (
+              <div
+                key={idx}
+                className="aspect-[16/10] overflow-hidden rounded-xl border"
+                style={{ borderColor: colors.border, backgroundColor: colors.backgroundAlt }}
+              >
+                <img
+                  src={imgUrl}
+                  alt={`${recipe.recipeTitle} photo ${idx + 2}`}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Title, Description, Stats & Author */}
         <div className="space-y-4 pt-1">
@@ -553,6 +918,18 @@ const RecipeDetail = () => {
                 {recipe.difficulty}
               </CommonText>
             </div>
+
+            {recipe.dietaryPreference && (
+              <>
+                <span style={{ color: colors.divider }} aria-hidden="true">|</span>
+                <span
+                  className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                  style={{ backgroundColor: '#E8F3EC', color: colors.primary }}
+                >
+                  {recipe.dietaryPreference}
+                </span>
+              </>
+            )}
           </div>
 
           {/* Author */}
@@ -675,7 +1052,11 @@ const RecipeDetail = () => {
               {instructions.map((step, idx) => {
                 const text =
                   step && typeof step === 'object'
-                    ? String((step as Record<string, unknown>).instruction ?? '')
+                    ? String(
+                        (step as Record<string, unknown>).description ??
+                          (step as Record<string, unknown>).instruction ??
+                          '',
+                      )
                     : String(step)
 
                 return (

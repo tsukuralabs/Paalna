@@ -4,14 +4,64 @@ import {
   validateRecipe,
   validateRecipeUpdate,
 } from "../helpers/validation";
+import { getPagination } from "../helpers/pagination";
 import type { AuthRequest, RecipeBody } from "../types/types";
 import ErrorHandler from "../utils/errorHandler";
 
 import { isDeepStrictEqual } from "node:util";
 import { TryCatch } from "../middleware/errorMiddleware";
-import { Op } from "sequelize";
+import { Op, Sequelize } from "sequelize";
 
-const { Recipe } = require("../models/associations");
+const { Recipe, User, Review, Favorite } = require("../models/associations");
+
+const recipeIncludes = [
+  {
+    model: User,
+    as: "author",
+    attributes: ["userId", "username"],
+  },
+  {
+    model: Review,
+    as: "reviews",
+    attributes: ["rating"],
+  },
+  {
+    model: Favorite,
+    as: "favorites",
+    attributes: ["userId"],
+  },
+];
+
+export const formatRecipeWithMeta = (recipeInstance: any, currentUserId?: number) => {
+  const raw = typeof recipeInstance.toJSON === "function" ? recipeInstance.toJSON() : recipeInstance;
+  const reviewsList = Array.isArray(raw.reviews) ? raw.reviews : [];
+  const favoritesList = Array.isArray(raw.favorites) ? raw.favorites : [];
+
+  const reviewsCount = reviewsList.length;
+  const rating =
+    reviewsCount > 0
+      ? Number(
+          (
+            reviewsList.reduce((acc: number, r: any) => acc + Number(r.rating || 0), 0) /
+            reviewsCount
+          ).toFixed(1),
+        )
+      : undefined;
+
+  const { reviews, favorites, ...rest } = raw;
+
+  return {
+    ...rest,
+    user: raw.author ?? raw.user ?? undefined,
+    rating,
+    reviewsCount,
+    likesCount: favoritesList.length,
+    isFavorite:
+      currentUserId !== undefined
+        ? favoritesList.some((fav: any) => Number(fav.userId) === Number(currentUserId))
+        : false,
+  };
+};
 
 export const createRecipe = TryCatch(
   async (req: AuthRequest, res: Response) => {
@@ -34,9 +84,10 @@ export const createRecipe = TryCatch(
       instructions,
       images,
       description,
+      dietaryPreference,
     } = (req.body ?? {}) as Partial<RecipeBody>;
 
-    // here i have to check the existing recipe made by the same user.
+    // Check existing recipe made by the same user
     const existingRecipe = await Recipe.findAll({
       where: {
         userId,
@@ -45,7 +96,6 @@ export const createRecipe = TryCatch(
       attributes: ["ingredients", "instructions"],
     });
 
-    //*  using the isDeepStrictEqual to check the nested json arrays data.
     const isDuplicate = existingRecipe.some((recipe: any) => {
       return (
         isDeepStrictEqual(recipe.ingredients, ingredients) &&
@@ -66,15 +116,20 @@ export const createRecipe = TryCatch(
       preparationTime,
       cookingTime,
       instructions,
-      images,
+      images: images ?? [],
       description,
+      dietaryPreference: dietaryPreference ?? "Other",
       userId,
+    });
+
+    const hydrated = await Recipe.findByPk(newRecipe.recipeId, {
+      include: recipeIncludes,
     });
 
     return res.status(201).json({
       success: true,
       message: "Recipe created successfully.",
-      recipe: newRecipe,
+      recipe: formatRecipeWithMeta(hydrated ?? newRecipe, userId),
     });
   },
 );
@@ -125,10 +180,14 @@ export const updateRecipe = TryCatch(
 
     await recipe.update(updates);
 
+    const hydrated = await Recipe.findByPk(recipe.recipeId, {
+      include: recipeIncludes,
+    });
+
     return res.status(200).json({
       success: true,
       message: "Recipe updated successfully.",
-      recipe,
+      recipe: formatRecipeWithMeta(hydrated ?? recipe, req.user.userId),
     });
   },
 );
@@ -186,7 +245,9 @@ export const getRecipe = TryCatch(async (req: AuthRequest, res: Response) => {
     throw new ErrorHandler(400, "Invalid recipe ID.");
   }
 
-  const recipe = await Recipe.findByPk(recipeId);
+  const recipe = await Recipe.findByPk(recipeId, {
+    include: recipeIncludes,
+  });
 
   if (!recipe) {
     throw new ErrorHandler(404, "Recipe not found.");
@@ -195,7 +256,7 @@ export const getRecipe = TryCatch(async (req: AuthRequest, res: Response) => {
   return res.status(200).json({
     success: true,
     message: "Recipe fetched successfully.",
-    recipe,
+    recipe: formatRecipeWithMeta(recipe, req.user.userId),
   });
 });
 
@@ -205,22 +266,11 @@ export const getAllRecipes = TryCatch(
       throw new ErrorHandler(401, "Authentication required.");
     }
 
-    const page = Number(req.query.page) || 1;
-    const limit = Number(req.query.limit) || 10;
-
-    if (
-      !Number.isInteger(page) ||
-      !Number.isInteger(limit) ||
-      page <= 0 ||
-      limit <= 0 ||
-      limit > 100
-    ) {
-      throw new ErrorHandler(400, "Invalid pagination parameters.");
-    }
-
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = getPagination(req);
 
     const { count, rows: recipes } = await Recipe.findAndCountAll({
+      include: recipeIncludes,
+      distinct: true,
       limit,
       offset,
       order: [["createdAt", "DESC"]],
@@ -235,7 +285,7 @@ export const getAllRecipes = TryCatch(
         totalPages: Math.ceil(count / limit),
         pageSize: limit,
       },
-      recipes,
+      recipes: recipes.map((r: any) => formatRecipeWithMeta(r, req.user?.userId)),
     });
   },
 );
@@ -249,37 +299,140 @@ export const filterRecipe = TryCatch(async (req: AuthRequest, res: Response) => 
     dietaryPreference,
     difficulty,
     preparationTime,
+    cuisine,
+    category,
+    q,
+    mine,
   } = req.query;
 
-  const where: any = {
-    userId: req.user?.userId,
-  };
+  const { page, limit, offset } = getPagination(req);
+
+  const where: any = {};
+
+  if (mine === "true") {
+    where.userId = req.user.userId;
+  }
 
   // Dietary preference filter
-  if (dietaryPreference && typeof dietaryPreference === "string") {
-    where.dietaryPreference = dietaryPreference;
+  if (
+    dietaryPreference &&
+    typeof dietaryPreference === "string" &&
+    dietaryPreference.trim() !== "" &&
+    dietaryPreference !== "All"
+  ) {
+    where.dietaryPreference = dietaryPreference.trim();
   }
 
   // Difficulty filter
-  if (difficulty && typeof difficulty === "string") {
-    where.difficulty = difficulty;
+  if (
+    difficulty &&
+    typeof difficulty === "string" &&
+    difficulty.trim() !== "" &&
+    difficulty !== "All"
+  ) {
+    where.difficulty = difficulty.trim();
   }
 
-  // Preparation time filter
-  if (preparationTime) {
-    where.preparationTime = Number(preparationTime);
+  // Category / Cuisine filter
+  const resolvedCategory =
+    typeof category === "string" && category.trim()
+      ? category.trim()
+      : typeof cuisine === "string" && cuisine.trim()
+        ? cuisine.trim()
+        : "";
+
+  if (resolvedCategory && resolvedCategory !== "All") {
+    where.cuisine = {
+      [Op.like]: `%${resolvedCategory}%`,
+    };
+  }
+
+  // Max preparation time filter (<= specified minutes)
+  if (preparationTime !== undefined && preparationTime !== "") {
+    const maxPrep = Number(preparationTime);
+    if (!Number.isFinite(maxPrep) || maxPrep < 0) {
+      throw new ErrorHandler(400, "Invalid preparation time filter.");
+    }
+    where.preparationTime = { [Op.lte]: maxPrep };
+  }
+
+  // Optional keyword search across title, description, cuisine, and ingredients
+  if (typeof q === "string" && q.trim().length > 0) {
+    const term = q.trim().toLowerCase();
+    where[Op.or] = [
+      { recipeTitle: { [Op.like]: `%${q.trim()}%` } },
+      { description: { [Op.like]: `%${q.trim()}%` } },
+      { cuisine: { [Op.like]: `%${q.trim()}%` } },
+      Sequelize.where(
+        Sequelize.fn("LOWER", Sequelize.cast(Sequelize.col("Recipe.ingredients"), "CHAR")),
+        { [Op.like]: `%${term}%` },
+      ),
+    ];
   }
 
   const { count, rows } = await Recipe.findAndCountAll({
     where,
+    include: recipeIncludes,
+    distinct: true,
+    limit,
+    offset,
     order: [["createdAt", "DESC"]],
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     message: "Recipes filtered successfully.",
     totalRecipes: count,
-    recipes: rows,
+    pagination: {
+      totalRecipes: count,
+      currentPage: page,
+      totalPages: Math.ceil(count / limit),
+      pageSize: limit,
+    },
+    recipes: rows.map((r: any) => formatRecipeWithMeta(r, req.user?.userId)),
   });
 });
 
+export const getRecipesByCategory = TryCatch(
+  async (req: AuthRequest, res: Response) => {
+    if (!req.user) {
+      throw new ErrorHandler(401, "Authentication required.");
+    }
+
+    const rawCategory = req.params.category;
+    const category =
+      typeof rawCategory === "string" ? decodeURIComponent(rawCategory).trim() : "";
+
+    if (!category) {
+      throw new ErrorHandler(400, "Category is required.");
+    }
+
+    const { page, limit, offset } = getPagination(req);
+
+    const { count, rows } = await Recipe.findAndCountAll({
+      where: {
+        cuisine: {
+          [Op.like]: `%${category}%`,
+        },
+      },
+      include: recipeIncludes,
+      distinct: true,
+      limit,
+      offset,
+      order: [["createdAt", "DESC"]],
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Category recipes fetched successfully.",
+      category,
+      pagination: {
+        totalRecipes: count,
+        currentPage: page,
+        totalPages: Math.ceil(count / limit),
+        pageSize: limit,
+      },
+      recipes: rows.map((r: any) => formatRecipeWithMeta(r, req.user?.userId)),
+    });
+  },
+);

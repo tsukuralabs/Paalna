@@ -47,7 +47,7 @@ const NAV_ITEMS: { id: SidebarItemId; label: string; icon: typeof Home; path: st
   { id: 'collections', label: 'Collections', icon: Bookmark, path: '/collections' },
   { id: 'following', label: 'Following', icon: Users, path: '/following' },
   { id: 'activity', label: 'Activity', icon: Bell, path: '/activity' },
-  { id: 'settings', label: 'Settings', icon: Settings, path: '/settings' },
+  { id: 'settings', label: 'Profile & Settings', icon: Settings, path: '/settings' },
 ]
 
 export interface SidebarProps {
@@ -183,7 +183,14 @@ export function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
 
         {/* Bottom User Profile & Log Out */}
         <div className="space-y-4 border-t border-white/10 pt-4">
-          <div className="flex items-center gap-3 px-2">
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/settings')
+              onClose()
+            }}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-[#273E30]"
+          >
             <span
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
               style={{
@@ -217,7 +224,7 @@ export function Sidebar({ isOpen, onOpen, onClose }: SidebarProps) {
                 {handle}
               </CommonText>
             </div>
-          </div>
+          </button>
 
           <button
             type="button"

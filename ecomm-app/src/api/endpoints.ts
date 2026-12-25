@@ -23,9 +23,16 @@ export const URL = {
     /** DELETE `v1/favorites/remove/:recipeId` */
     REMOVE_FAVORITE: 'v1/favorites/remove',
 
+    // Collection endpoints
+    COLLECTIONS: 'v1/collections',
+
     // Recipe endpoints
     CREATE_RECIPE: 'v1/recipes/create',
     GET_ALL_RECIPES: 'v1/recipes/allRecipe',
+    SEARCH_RECIPES: 'v1/recipes/search',
+    FILTER_RECIPES: 'v1/filter/recipes',
+    /** GET `v1/recipes/category/:category` */
+    CATEGORY_RECIPES: 'v1/recipes/category',
     /** GET `v1/recipes/:recipeId` */
     GET_RECIPE_BY_ID: 'v1/recipes',
     /** PATCH `v1/recipes/edit/:recipeId` */
@@ -47,6 +54,7 @@ export const URL = {
     ADMIN_DASHBOARD: 'v1/admin/dashboard',
     ADMIN_USERS: 'v1/admin/users',
     ADMIN_RECIPES: 'v1/admin/recipes',
+    ADMIN_REVIEWS: 'v1/admin/reviews',
 } as const;
 
 export const BASE_URL = API_URL || '';

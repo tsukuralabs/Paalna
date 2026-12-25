@@ -1,9 +1,9 @@
-import { Star, UtensilsCrossed } from 'lucide-react'
+import { Pencil, Star, Trash2, UtensilsCrossed } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CardsSkeleton, CommonButton, CommonText } from '../components'
 import { AddRecipeButton } from '../components/buttons/Buttons'
-import { getUserRecipes, type Recipe } from '../services/recipeService'
+import { deleteRecipe, getUserRecipes, type Recipe } from '../services/recipeService'
 import { selectAuthToken, selectAuthUser } from '../store/authSlice'
 import { useAppSelector } from '../store/hooks'
 import { colors } from '../theme/colors'
@@ -16,6 +16,9 @@ const MyRecipes = () => {
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [reloadKey, setReloadKey] = useState<number>(0)
 
   useEffect(() => {
@@ -46,6 +49,20 @@ const MyRecipes = () => {
     setReloadKey((prev) => prev + 1)
   }
 
+  const handleDelete = async (recipeId: number) => {
+    setActionError(null)
+    setDeletingId(recipeId)
+    try {
+      await deleteRecipe(recipeId, token)
+      setRecipes((prev) => prev.filter((item) => item.recipeId !== recipeId))
+      setConfirmDeleteId(null)
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete recipe.')
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <section
       aria-labelledby="my-recipes-heading"
@@ -69,7 +86,7 @@ const MyRecipes = () => {
               My Recipes
             </CommonText>
             <CommonText as="p" variant="bodySm" color="textSecondary" className="mt-1">
-              Manage and share the recipes you have created
+              Manage, edit, and share the recipes you have created
             </CommonText>
           </div>
 
@@ -77,6 +94,20 @@ const MyRecipes = () => {
             Add Recipe
           </AddRecipeButton>
         </div>
+
+        {actionError && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border px-4 py-3 text-sm font-medium"
+            style={{
+              backgroundColor: '#FDECEC',
+              borderColor: colors.error,
+              color: colors.error,
+            }}
+          >
+            {actionError}
+          </div>
+        )}
 
         {/* Content */}
         <div className="mt-8">
@@ -124,6 +155,7 @@ const MyRecipes = () => {
                 const imageUrl = recipe.images?.[0]
                 const totalMinutes =
                   (Number(recipe.preparationTime) || 0) + (Number(recipe.cookingTime) || 0)
+                const isConfirming = confirmDeleteId === recipe.recipeId
 
                 return (
                   <article
@@ -165,6 +197,18 @@ const MyRecipes = () => {
                           />
                         </div>
                       )}
+
+                      {recipe.dietaryPreference && (
+                        <span
+                          className="absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-xs"
+                          style={{
+                            backgroundColor: 'rgba(255, 248, 239, 0.92)',
+                            color: colors.primary,
+                          }}
+                        >
+                          {recipe.dietaryPreference}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-1 flex-col gap-0.5 px-3.5 py-2.5">
@@ -203,8 +247,60 @@ const MyRecipes = () => {
                           className="text-[11px]"
                           style={{ fontSize: undefined }}
                         >
+                          {typeof recipe.rating === 'number'
+                            ? `${recipe.rating.toFixed(1)} • `
+                            : ''}
                           {recipe.servings} servings
                         </CommonText>
+                      </div>
+
+                      <div
+                        className="mt-2 flex items-center justify-between gap-2 border-t pt-2"
+                        style={{ borderColor: colors.border }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isConfirming ? (
+                          <div className="flex w-full items-center justify-between gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium text-[#665F55] hover:bg-[#F7EBDD]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingId === recipe.recipeId}
+                              onClick={() => handleDelete(recipe.recipeId)}
+                              className="cursor-pointer rounded-md bg-[#B84D3D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#9c3e30] disabled:opacity-50"
+                            >
+                              {deletingId === recipe.recipeId ? 'Deleting...' : 'Confirm'}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/recipes/${recipe.recipeId}/edit`, {
+                                  state: { recipe },
+                                })
+                              }
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#173B2B] hover:bg-[#F7EBDD]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(recipe.recipeId)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#B84D3D] hover:bg-[#FDECEC]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Delete
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </article>

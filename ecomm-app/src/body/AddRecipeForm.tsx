@@ -8,16 +8,25 @@ import {
   ListOrdered,
   Pencil,
   Plus,
+  Sparkles,
   Star,
   Trash2,
   Users,
   UtensilsCrossed,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { CommonButton, CommonText } from '../components'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { CommonButton, CommonText, Skeleton } from '../components'
 import { BackButton, PublishRecipeButton } from '../components/buttons/Buttons'
-import { createRecipe, type RecipeDifficulty } from '../services/recipeService'
+import {
+  createRecipe,
+  DIETARY_PREFERENCES,
+  getRecipeById,
+  updateRecipe,
+  type DietaryPreference,
+  type Recipe,
+  type RecipeDifficulty,
+} from '../services/recipeService'
 import { selectAuthToken } from '../store/authSlice'
 import { useAppSelector } from '../store/hooks'
 import { colors } from '../theme/colors'
@@ -35,6 +44,7 @@ interface RecipeDraft {
   recipeTitle: string
   cuisine: string
   difficulty: RecipeDifficulty
+  dietaryPreference: DietaryPreference
   preparationTime: string
   cookingTime: string
   servings: string
@@ -49,6 +59,7 @@ const DRAFT_STORAGE_KEY = 'recipe_haven_draft'
 const CUISINE_FLAGS: Record<string, string> = {
   'North Indian': '🇮🇳',
   'South Indian': '🇮🇳',
+  Indian: '🇮🇳',
   Italian: '🇮🇹',
   Asian: '🥢',
   Mexican: '🇲🇽',
@@ -71,44 +82,169 @@ function readSavedDraft(): RecipeDraft | null {
   }
 }
 
+function normalizeIngredients(raw: unknown): IngredientRow[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return [{ name: '', quantity: '', unit: 'g' }]
+  }
+  return raw.map((item) => {
+    if (item && typeof item === 'object') {
+      const obj = item as Record<string, unknown>
+      return {
+        name: String(obj.name ?? ''),
+        quantity: String(obj.quantity ?? ''),
+        unit: String(obj.unit ?? 'g'),
+      }
+    }
+    return { name: String(item), quantity: '', unit: 'g' }
+  })
+}
+
+function normalizeInstructions(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return ['']
+  }
+  return raw.map((step) => {
+    if (step && typeof step === 'object') {
+      const obj = step as Record<string, unknown>
+      return String(obj.description ?? obj.instruction ?? '')
+    }
+    return String(step)
+  })
+}
+
+function normalizeDietary(value?: string): DietaryPreference {
+  if (
+    value &&
+    DIETARY_PREFERENCES.includes(value as DietaryPreference)
+  ) {
+    return value as DietaryPreference
+  }
+  return 'Vegetarian'
+}
+
 const AddRecipeForm = () => {
+  const { recipeId } = useParams<{ recipeId: string }>()
+  const isEditMode = Boolean(recipeId)
+  const location = useLocation()
   const navigate = useNavigate()
   const token = useAppSelector(selectAuthToken)
 
-  const [initialDraft] = useState<RecipeDraft | null>(() => readSavedDraft())
+  const stateRecipe = (location.state as { recipe?: Recipe } | null)?.recipe
+  const preloadedRecipe =
+    isEditMode && stateRecipe && String(stateRecipe.recipeId) === String(recipeId)
+      ? stateRecipe
+      : null
 
+  const [initialDraft] = useState<RecipeDraft | null>(() =>
+    isEditMode ? null : readSavedDraft(),
+  )
+
+  const [isLoadingRecipe, setIsLoadingRecipe] = useState<boolean>(
+    isEditMode && !preloadedRecipe,
+  )
   const [activeTab, setActiveTab] = useState<FormTab>('ingredients')
-  const [recipeTitle, setRecipeTitle] = useState(initialDraft?.recipeTitle ?? '')
-  const [cuisine, setCuisine] = useState(initialDraft?.cuisine ?? 'North Indian')
+  const [recipeTitle, setRecipeTitle] = useState(
+    preloadedRecipe?.recipeTitle ?? initialDraft?.recipeTitle ?? '',
+  )
+  const [cuisine, setCuisine] = useState(
+    preloadedRecipe?.cuisine ?? initialDraft?.cuisine ?? 'North Indian',
+  )
   const [difficulty, setDifficulty] = useState<RecipeDifficulty>(
-    initialDraft?.difficulty ?? 'Medium',
+    (preloadedRecipe?.difficulty as RecipeDifficulty) ??
+      initialDraft?.difficulty ??
+      'Medium',
+  )
+  const [dietaryPreference, setDietaryPreference] = useState<DietaryPreference>(
+    preloadedRecipe
+      ? normalizeDietary(preloadedRecipe.dietaryPreference)
+      : initialDraft?.dietaryPreference ?? 'Vegetarian',
   )
   const [preparationTime, setPreparationTime] = useState(
-    initialDraft?.preparationTime ?? '20',
+    preloadedRecipe
+      ? String(preloadedRecipe.preparationTime ?? 20)
+      : initialDraft?.preparationTime ?? '20',
   )
-  const [cookingTime, setCookingTime] = useState(initialDraft?.cookingTime ?? '30')
-  const [servings, setServings] = useState(initialDraft?.servings ?? '4')
-  const [description, setDescription] = useState(initialDraft?.description ?? '')
+  const [cookingTime, setCookingTime] = useState(
+    preloadedRecipe
+      ? String(preloadedRecipe.cookingTime ?? 30)
+      : initialDraft?.cookingTime ?? '30',
+  )
+  const [servings, setServings] = useState(
+    preloadedRecipe
+      ? String(preloadedRecipe.servings ?? 4)
+      : initialDraft?.servings ?? '4',
+  )
+  const [description, setDescription] = useState(
+    preloadedRecipe?.description ?? initialDraft?.description ?? '',
+  )
 
   const [ingredients, setIngredients] = useState<IngredientRow[]>(
-    initialDraft?.ingredients?.length
-      ? initialDraft.ingredients
-      : [{ name: '', quantity: '', unit: 'g' }],
+    preloadedRecipe
+      ? normalizeIngredients(preloadedRecipe.ingredients)
+      : initialDraft?.ingredients?.length
+        ? initialDraft.ingredients
+        : [{ name: '', quantity: '', unit: 'g' }],
   )
   const [instructions, setInstructions] = useState<string[]>(
-    initialDraft?.instructions?.length ? initialDraft.instructions : [''],
+    preloadedRecipe
+      ? normalizeInstructions(preloadedRecipe.instructions)
+      : initialDraft?.instructions?.length
+        ? initialDraft.instructions
+        : [''],
   )
   const [images, setImages] = useState<string[]>(
-    initialDraft?.images?.length ? initialDraft.images : [''],
+    preloadedRecipe
+      ? preloadedRecipe.images && preloadedRecipe.images.length > 0
+        ? preloadedRecipe.images
+        : ['']
+      : initialDraft?.images?.length
+        ? initialDraft.images
+        : [''],
   )
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [draftSaved, setDraftSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (!isEditMode || !recipeId || preloadedRecipe) return
+
+    let isCancelled = false
+
+    getRecipeById(recipeId, token)
+      .then((res) => {
+        if (isCancelled) return
+        const r = res.recipe
+        setRecipeTitle(r.recipeTitle ?? '')
+        setCuisine(r.cuisine || 'North Indian')
+        setDifficulty((r.difficulty as RecipeDifficulty) || 'Medium')
+        setDietaryPreference(normalizeDietary(r.dietaryPreference))
+        setPreparationTime(String(r.preparationTime ?? 0))
+        setCookingTime(String(r.cookingTime ?? 0))
+        setServings(String(r.servings ?? 1))
+        setDescription(r.description ?? '')
+        setIngredients(normalizeIngredients(r.ingredients))
+        setInstructions(normalizeInstructions(r.instructions))
+        setImages(r.images && r.images.length > 0 ? r.images : [''])
+        setError(null)
+      })
+      .catch((err) => {
+        if (isCancelled) return
+        setError(err instanceof Error ? err.message : 'Unable to load recipe.')
+      })
+      .finally(() => {
+        if (!isCancelled) setIsLoadingRecipe(false)
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [isEditMode, recipeId, preloadedRecipe, token])
+
   const validImages = images.map((url) => url.trim()).filter(Boolean)
   const previewImage = validImages[0] ?? null
   const totalMinutes = (Number(preparationTime) || 0) + (Number(cookingTime) || 0)
+  const cuisineOptions = CUISINES.includes(cuisine) ? CUISINES : [cuisine, ...CUISINES]
 
   useEffect(() => {
     if (!draftSaved) return
@@ -121,6 +257,7 @@ const AddRecipeForm = () => {
       recipeTitle,
       cuisine,
       difficulty,
+      dietaryPreference,
       preparationTime,
       cookingTime,
       servings,
@@ -184,34 +321,66 @@ const AddRecipeForm = () => {
       return
     }
 
+    const payload = {
+      recipeTitle: cleanTitle,
+      cuisine,
+      difficulty,
+      dietaryPreference,
+      preparationTime: Math.max(0, Math.round(Number(preparationTime) || 0)),
+      cookingTime: Math.max(0, Math.round(Number(cookingTime) || 0)),
+      servings: Math.max(1, Math.round(Number(servings) || 1)),
+      description: description.trim() || undefined,
+      ingredients: cleanIngredients,
+      instructions: cleanInstructions,
+      images: validImages,
+    }
+
     setIsSubmitting(true)
     try {
-      await createRecipe(
-        {
-          recipeTitle: cleanTitle,
-          cuisine,
-          difficulty,
-          preparationTime: Math.max(0, Math.round(Number(preparationTime) || 0)),
-          cookingTime: Math.max(0, Math.round(Number(cookingTime) || 0)),
-          servings: Math.max(1, Math.round(Number(servings) || 1)),
-          description: description.trim() || undefined,
-          ingredients: cleanIngredients,
-          instructions: cleanInstructions,
-          images: validImages.length > 0 ? validImages : undefined,
-        },
-        token,
-      )
-      try {
-        localStorage.removeItem(DRAFT_STORAGE_KEY)
-      } catch {
-        // Ignore storage cleanup failures
+      if (isEditMode && recipeId) {
+        const res = await updateRecipe(recipeId, payload, token)
+        navigate(`/recipes/${recipeId}`, { state: { recipe: res.recipe } })
+      } else {
+        await createRecipe(
+          {
+            ...payload,
+            images: validImages.length > 0 ? validImages : undefined,
+          },
+          token,
+        )
+        try {
+          localStorage.removeItem(DRAFT_STORAGE_KEY)
+        } catch {
+          // Ignore storage cleanup failures
+        }
+        navigate('/my-recipes')
       }
-      navigate('/my-recipes')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to publish recipe.')
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEditMode
+            ? 'Unable to update recipe.'
+            : 'Unable to publish recipe.',
+      )
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  if (isLoadingRecipe) {
+    return (
+      <section
+        className="min-h-screen w-full px-6 py-8 pl-16 sm:px-10 sm:pl-16 lg:px-12 lg:pl-16"
+        style={{ backgroundColor: colors.background }}
+      >
+        <div className="mx-auto max-w-6xl space-y-6">
+          <Skeleton rounded="md" className="h-10 w-64" />
+          <Skeleton rounded="2xl" className="h-72 w-full" />
+          <Skeleton rounded="2xl" className="h-64 w-full" />
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -226,9 +395,11 @@ const AddRecipeForm = () => {
           <div className="space-y-1.5">
             <BackButton
               className="h-auto border-transparent bg-transparent px-0 py-0.5 text-sm font-medium shadow-none hover:bg-transparent hover:opacity-75"
-              onClick={() => navigate('/my-recipes')}
+              onClick={() =>
+                navigate(isEditMode && recipeId ? `/recipes/${recipeId}` : '/my-recipes')
+              }
             >
-              Back to My Recipes
+              {isEditMode ? 'Back to Recipe' : 'Back to My Recipes'}
             </BackButton>
             <div>
               <CommonText
@@ -241,16 +412,18 @@ const AddRecipeForm = () => {
                 className="text-3xl tracking-tight sm:text-4xl"
                 style={{ fontSize: undefined }}
               >
-                Create a New Recipe
+                {isEditMode ? 'Edit Recipe' : 'Create a New Recipe'}
               </CommonText>
               <CommonText as="p" variant="bodySm" color="textSecondary" className="mt-1">
-                Share your culinary creation with the community
+                {isEditMode
+                  ? 'Update your recipe details, ingredients, or instructions'
+                  : 'Share your culinary creation with the community'}
               </CommonText>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {draftSaved && (
+            {!isEditMode && draftSaved && (
               <span
                 className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium"
                 style={{
@@ -262,16 +435,20 @@ const AddRecipeForm = () => {
                 Draft saved
               </span>
             )}
-            <CommonButton
-              type="button"
-              variant="outline"
-              size="md"
-              className="bg-[#FFFAF4]"
-              onClick={handleSaveDraft}
-            >
-              Save Draft
-            </CommonButton>
-            <PublishRecipeButton isLoading={isSubmitting} />
+            {!isEditMode && (
+              <CommonButton
+                type="button"
+                variant="outline"
+                size="md"
+                className="bg-[#FFFAF4]"
+                onClick={handleSaveDraft}
+              >
+                Save Draft
+              </CommonButton>
+            )}
+            <PublishRecipeButton isLoading={isSubmitting}>
+              {isEditMode ? 'Save Changes' : 'Publish Recipe'}
+            </PublishRecipeButton>
           </div>
         </div>
 
@@ -334,7 +511,7 @@ const AddRecipeForm = () => {
                         style={{ color: colors.textMuted }}
                       />
                       <span className="text-[11px]" style={{ color: colors.textMuted }}>
-                        Add Image
+                        Add Image URL
                       </span>
                     </div>
                   )}
@@ -390,7 +567,7 @@ const AddRecipeForm = () => {
                           className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
                           style={{ borderColor: colors.border, color: colors.text }}
                         >
-                          {CUISINES.map((c) => (
+                          {cuisineOptions.map((c) => (
                             <option key={c} value={c}>
                               {c}
                             </option>
@@ -428,11 +605,44 @@ const AddRecipeForm = () => {
 
                     <div>
                       <label
+                        htmlFor="recipe-dietary"
+                        className="mb-1 block text-xs font-medium"
+                        style={{ color: colors.text }}
+                      >
+                        Dietary Preference
+                      </label>
+                      <div className="relative flex items-center">
+                        <Sparkles
+                          className="pointer-events-none absolute left-2.5 h-4 w-4"
+                          style={{ color: colors.primary }}
+                        />
+                        <select
+                          id="recipe-dietary"
+                          value={dietaryPreference}
+                          onChange={(e) =>
+                            setDietaryPreference(e.target.value as DietaryPreference)
+                          }
+                          className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          style={{ borderColor: colors.border, color: colors.text }}
+                        >
+                          {DIETARY_PREFERENCES.map((pref) => (
+                            <option key={pref} value={pref}>
+                              {pref}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label
                         htmlFor="recipe-prep-time"
                         className="mb-1 block text-xs font-medium"
                         style={{ color: colors.text }}
                       >
-                        Preparation Time
+                        Prep Time
                       </label>
                       <div className="relative flex items-center">
                         <Clock
@@ -445,27 +655,25 @@ const AddRecipeForm = () => {
                           min={0}
                           value={preparationTime}
                           onChange={(e) => setPreparationTime(e.target.value)}
-                          className="w-full rounded-lg border bg-white py-2 pr-10 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          className="w-full rounded-lg border bg-white py-2 pr-9 pl-8 text-sm outline-none focus:border-[#173B2B]"
                           style={{ borderColor: colors.border, color: colors.text }}
                         />
                         <span
-                          className="pointer-events-none absolute right-2.5 text-xs"
+                          className="pointer-events-none absolute right-2 text-[11px]"
                           style={{ color: colors.textMuted }}
                         >
-                          mins
+                          m
                         </span>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label
                         htmlFor="recipe-cook-time"
                         className="mb-1 block text-xs font-medium"
                         style={{ color: colors.text }}
                       >
-                        Cooking Time
+                        Cook Time
                       </label>
                       <div className="relative flex items-center">
                         <Clock
@@ -478,14 +686,14 @@ const AddRecipeForm = () => {
                           min={0}
                           value={cookingTime}
                           onChange={(e) => setCookingTime(e.target.value)}
-                          className="w-full rounded-lg border bg-white py-2 pr-10 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          className="w-full rounded-lg border bg-white py-2 pr-9 pl-8 text-sm outline-none focus:border-[#173B2B]"
                           style={{ borderColor: colors.border, color: colors.text }}
                         />
                         <span
-                          className="pointer-events-none absolute right-2.5 text-xs"
+                          className="pointer-events-none absolute right-2 text-[11px]"
                           style={{ color: colors.textMuted }}
                         >
-                          mins
+                          m
                         </span>
                       </div>
                     </div>
@@ -509,7 +717,7 @@ const AddRecipeForm = () => {
                           min={1}
                           value={servings}
                           onChange={(e) => setServings(e.target.value)}
-                          className="w-full rounded-lg border bg-white py-2 pr-3 pl-8 text-sm outline-none focus:border-[#173B2B]"
+                          className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
                           style={{ borderColor: colors.border, color: colors.text }}
                         />
                       </div>
@@ -525,12 +733,12 @@ const AddRecipeForm = () => {
                   className="mb-1 block text-xs font-medium"
                   style={{ color: colors.text }}
                 >
-                  Short Description <span style={{ color: colors.error }}>*</span>
+                  Short Description
                 </label>
                 <textarea
                   id="recipe-description"
                   rows={2}
-                  maxLength={200}
+                  maxLength={300}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="A rich and creamy North Indian classic, made with tender chicken and aromatic spices."
@@ -538,7 +746,7 @@ const AddRecipeForm = () => {
                   style={{ borderColor: colors.border, color: colors.text }}
                 />
                 <div className="mt-1 text-right text-[11px]" style={{ color: colors.textMuted }}>
-                  {description.length}/200
+                  {description.length}/300
                 </div>
               </div>
             </div>
@@ -730,10 +938,10 @@ const AddRecipeForm = () => {
                   <div className="space-y-3">
                     <div>
                       <CommonText as="h3" variant="h3" weight="bold" color="text">
-                        Recipe Images
+                        Recipe Image URLs
                       </CommonText>
                       <CommonText variant="caption" color="textSecondary">
-                        Add image URLs for your recipe
+                        Paste direct image URLs (saved directly in the database)
                       </CommonText>
                     </div>
 
@@ -754,7 +962,7 @@ const AddRecipeForm = () => {
                               setImages((prev) =>
                                 prev.length > 1
                                   ? prev.filter((_, i) => i !== idx)
-                                  : prev,
+                                  : [''],
                               )
                             }
                             aria-label="Remove image URL"
@@ -789,7 +997,6 @@ const AddRecipeForm = () => {
                 borderColor: colors.border,
               }}
             >
-              {/* Subtle botanical illustration watermark matching mockup */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 140 140"
@@ -827,16 +1034,27 @@ const AddRecipeForm = () => {
                   strokeLinejoin="round"
                 />
               </svg>
-              <CommonText
-                as="h2"
-                variant="h3"
-                weight="bold"
-                color="text"
-                className="text-lg"
-                style={{ fontSize: undefined }}
-              >
-                Recipe Preview
-              </CommonText>
+              <div className="flex items-center justify-between">
+                <CommonText
+                  as="h2"
+                  variant="h3"
+                  weight="bold"
+                  color="text"
+                  className="text-lg"
+                  style={{ fontSize: undefined }}
+                >
+                  Recipe Preview
+                </CommonText>
+                <span
+                  className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: '#E8F3EC',
+                    color: colors.primary,
+                  }}
+                >
+                  {dietaryPreference}
+                </span>
+              </div>
 
               <div
                 className="relative aspect-[16/10] w-full overflow-hidden rounded-xl"
@@ -878,7 +1096,7 @@ const AddRecipeForm = () => {
               <div className="flex flex-wrap items-center gap-4 text-xs">
                 <span className="inline-flex items-center gap-1 font-semibold">
                   <Star className="h-3.5 w-3.5 fill-[#EAB308] text-[#EAB308]" />
-                  New
+                  {cuisine}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5" />

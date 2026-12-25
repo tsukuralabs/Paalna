@@ -39,6 +39,17 @@ export const validateUser = (req: Request): void => {
   }
 };
 
+export const VALID_DIETARY_PREFERENCES = [
+  "Vegetarian",
+  "Non-vegetarian",
+  "Vegan",
+  "Gluten-Free",
+  "Dairy-Free",
+  "Paleo",
+  "Keto",
+  "Other",
+] as const;
+
 export const validateRecipe = (req: Request): void => {
   const {
     recipeTitle,
@@ -51,6 +62,7 @@ export const validateRecipe = (req: Request): void => {
     instructions,
     images,
     description,
+    dietaryPreference,
   } = (req.body ?? {}) as Partial<RecipeBody>;
 
   if (
@@ -108,6 +120,13 @@ export const validateRecipe = (req: Request): void => {
   if (description !== undefined && typeof description !== "string") {
     throw new ErrorHandler(400, "Description must be a string");
   }
+
+  if (
+    dietaryPreference !== undefined &&
+    !VALID_DIETARY_PREFERENCES.includes(dietaryPreference)
+  ) {
+    throw new ErrorHandler(400, "Valid dietary preference is required");
+  }
 };
 
 export const allowedEditRecipe = (req: Request) => {
@@ -122,6 +141,7 @@ export const allowedEditRecipe = (req: Request) => {
     "instructions",
     "images",
     "description",
+    "dietaryPreference",
   ];
 
   const updates = Object.keys(req.body ?? {});
@@ -208,6 +228,14 @@ export const validateRecipeUpdate = (updates: Partial<RecipeBody>): void => {
 
   if ("description" in updates && typeof updates.description !== "string") {
     throw new ErrorHandler(400, "Description must be a string");
+  }
+
+  if (
+    "dietaryPreference" in updates &&
+    (!updates.dietaryPreference ||
+      !VALID_DIETARY_PREFERENCES.includes(updates.dietaryPreference))
+  ) {
+    throw new ErrorHandler(400, "Valid dietary preference is required");
   }
 };
 

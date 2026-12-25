@@ -27,6 +27,18 @@ export interface SignupResponse {
   user: AuthUser
 }
 
+export interface UpdateProfilePayload {
+  username?: string
+  email?: string
+  phoneNumber?: string
+}
+
+export interface UpdateProfileResponse {
+  success: boolean
+  message: string
+  user: AuthUser
+}
+
 function buildUrl(path: string): string {
   const base = BASE_URL.replace(/\/+$/, '')
   const cleanPath = path.replace(/^\/+/, '')
@@ -35,7 +47,12 @@ function buildUrl(path: string): string {
 
 async function parseJson<T>(response: Response): Promise<T> {
   const text = await response.text()
-  return text ? (JSON.parse(text) as T) : ({} as T)
+  if (!text) return {} as T
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new Error(`Unexpected response from server (${response.status}).`)
+  }
 }
 
 export async function loginUser(payload: LoginPayload): Promise<LoginResponse> {
@@ -113,4 +130,37 @@ export async function fetchProfile(token?: string | null): Promise<AuthUser> {
   }
 
   return data.user
+}
+
+export async function updateProfile(
+  payload: UpdateProfilePayload,
+  token?: string | null,
+): Promise<UpdateProfileResponse> {
+  const authToken = token ?? readStoredToken()
+  if (!authToken) {
+    throw new Error('Authentication token is required.')
+  }
+
+  const response = await fetch(buildUrl(URL.UPDATE_PROFILE), {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${authToken}`,
+    },
+    body: JSON.stringify(payload),
+  })
+
+  const data = await parseJson<Partial<UpdateProfileResponse> & { message?: string }>(
+    response,
+  )
+
+  if (!response.ok || !data.success || !data.user) {
+    throw new Error(data.message || 'Unable to update profile.')
+  }
+
+  return {
+    success: Boolean(data.success),
+    message: data.message || 'Profile updated successfully.',
+    user: data.user,
+  }
 }

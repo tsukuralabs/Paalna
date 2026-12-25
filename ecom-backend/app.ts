@@ -43,7 +43,16 @@ const allowedOrigins = new Set(
 app.use(express.json());
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
     credentials: true,
   }),
 );
@@ -66,9 +75,9 @@ app.get("/api/health", (req: Request, res: Response) => {
 
 // API routes
 app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/recipes", searchRoutes);
 app.use("/api/v1/recipes", recipeRoutes);
 app.use("/api/v1/users", profileRoutes);
-app.use("/api/v1/recipes", searchRoutes);
 app.use("/api/v1/favorites", favoriteRoutes);
 app.use("/api/v1/filter", filterRoutes);
 app.use("/api/v1/reviews", reviewRoutes);

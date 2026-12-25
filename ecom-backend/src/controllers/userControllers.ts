@@ -7,8 +7,9 @@ import { generateJwtToken } from "../services/tokenService";
 import type { AuthRequest, LoginBody, SignupBody } from "../types/types";
 import ErrorHandler from "../utils/errorHandler";
 import { TryCatch } from "../middleware/errorMiddleware";
+import { formatRecipeWithMeta } from "./recipeControllers";
 
-const { Recipe, User, Favorite } = require("../models/associations");
+const { Recipe, User, Favorite, Review } = require("../models/associations");
 
 const sequelize = require("../config/db");
 
@@ -158,6 +159,12 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
+    if (user.isApproved === false) {
+      return res.status(403).json({
+        message: "Your account is pending admin approval.",
+      });
+    }
+
     const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
@@ -202,6 +209,24 @@ export const getUserRecipe = TryCatch(
       where: {
         userId: Number(userId),
       },
+      include: [
+        {
+          model: User,
+          as: "author",
+          attributes: ["userId", "username"],
+        },
+        {
+          model: Review,
+          as: "reviews",
+          attributes: ["rating"],
+        },
+        {
+          model: Favorite,
+          as: "favorites",
+          attributes: ["userId"],
+        },
+      ],
+      distinct: true,
       limit,
       offset,
       order: [["createdAt", "DESC"]],
@@ -216,7 +241,9 @@ export const getUserRecipe = TryCatch(
         totalPages: Math.ceil(count / limit),
         pageSize: limit,
       },
-      recipes,
+      recipes: recipes.map((r: any) =>
+        formatRecipeWithMeta(r, req.user?.userId),
+      ),
     });
   },
 );
@@ -255,6 +282,23 @@ export const getUserFavorite = TryCatch(
           model: Recipe,
           as: "Recipe",
           required: true,
+          include: [
+            {
+              model: User,
+              as: "author",
+              attributes: ["userId", "username"],
+            },
+            {
+              model: Review,
+              as: "reviews",
+              attributes: ["rating"],
+            },
+            {
+              model: Favorite,
+              as: "favorites",
+              attributes: ["userId"],
+            },
+          ],
         },
       ],
       limit,
@@ -262,7 +306,9 @@ export const getUserFavorite = TryCatch(
       order: [["createdAt", "DESC"]],
     });
 
-    const recipes = favorites.map((favorite: any) => favorite.Recipe);
+    const recipes = favorites.map((favorite: any) =>
+      formatRecipeWithMeta(favorite.Recipe, req.user?.userId),
+    );
 
     return res.status(200).json({
       success: true,

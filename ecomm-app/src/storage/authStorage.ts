@@ -7,7 +7,10 @@ export interface AuthUser {
   email: string
   phoneNumber?: string
   isAdmin?: boolean
+  isBan?: boolean
+  isApproved?: boolean
   role?: string
+  createdAt?: string
 }
 
 export function readStoredToken(): string | null {

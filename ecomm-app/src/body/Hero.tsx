@@ -1,4 +1,6 @@
-import { ChefHat } from 'lucide-react'
+import { ChefHat, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import foodBanner from '../assets/images/food-banner.png'
 import { CommonText } from '../components'
 import {
@@ -13,36 +15,47 @@ import { colors } from '../theme/colors'
 interface HeroProps {
     isSidebarOpen?: boolean
     onOpenSidebar?: () => void
+    onSelectCategory?: (category: string) => void
 }
 
-const Hero = ({ isSidebarOpen = false, onOpenSidebar }: HeroProps) => {
+const CATEGORIES = [
+    'All',
+    'North Indian',
+    'South Indian',
+    'Italian',
+    'Asian',
+    'Mexican',
+    'Mediterranean',
+    'American',
+    'Continental',
+]
+
+const Hero = ({ isSidebarOpen = false, onOpenSidebar, onSelectCategory }: HeroProps) => {
+    const navigate = useNavigate()
+    const [categoriesOpen, setCategoriesOpen] = useState(false)
+
+    const scrollToBrowse = () => {
+        const el = document.getElementById('browse-recipes')
+        el?.scrollIntoView({ behavior: 'smooth' })
+    }
+
     return (
         <section
             aria-label="Hero"
-            className="relative flex w-full flex-col justify-between overflow-hidden lg:aspect-[4/1]"
+            className="relative flex w-full flex-col justify-between overflow-visible lg:aspect-[4/1]"
             style={{ backgroundColor: colors.primaryDark }}
         >
             {/* Background banner image */}
-            <img
-                src={foodBanner}
-                alt="Traditional spiced biryani served in a carved brass bowl"
-                className="absolute inset-0 h-full w-full object-cover object-right"
-            />
-
-            {/* Left-to-right gradient overlay for text legibility */}
-            <div
-                aria-hidden="true"
-                className="absolute inset-0"
-            />
-
-            {/* Subtle bottom vignette */}
-            <div
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-20"
-            />
+            <div className="absolute inset-0 overflow-hidden">
+                <img
+                    src={foodBanner}
+                    alt="Traditional spiced biryani served in a carved brass bowl"
+                    className="h-full w-full object-cover object-right"
+                />
+            </div>
 
             {/* Top header bar */}
-            <header className="relative z-10 flex w-full items-center justify-between gap-4 px-6 pt-4 pb-2 sm:px-10 lg:px-12">
+            <header className="relative z-20 flex w-full items-center justify-between gap-4 px-6 pt-4 pb-2 sm:px-10 lg:px-12">
                 <div className="flex items-center gap-2.5">
                     <button
                         type="button"
@@ -80,14 +93,55 @@ const Hero = ({ isSidebarOpen = false, onOpenSidebar }: HeroProps) => {
                     aria-label="Primary"
                     className="hidden items-center gap-1 md:flex lg:gap-3"
                 >
-                    <HomeButton />
-                    <DiscoverButton />
-                    <CategoryButton />
-                    <CommunityButton />
+                    <HomeButton
+                        onClick={() => {
+                            onSelectCategory?.('All')
+                            navigate('/')
+                        }}
+                    />
+                    <DiscoverButton onClick={scrollToBrowse} />
+                    <div className="relative">
+                        <CategoryButton
+                            onClick={() => setCategoriesOpen((prev) => !prev)}
+                            aria-expanded={categoriesOpen}
+                        />
+                        {categoriesOpen && (
+                            <div
+                                className="absolute top-11 left-0 z-30 w-44 rounded-xl border py-1.5 shadow-xl"
+                                style={{
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                }}
+                            >
+                                {CATEGORIES.map((cat) => (
+                                    <button
+                                        key={cat}
+                                        type="button"
+                                        onClick={() => {
+                                            setCategoriesOpen(false)
+                                            onSelectCategory?.(cat)
+                                            scrollToBrowse()
+                                        }}
+                                        className="block w-full cursor-pointer px-4 py-1.5 text-left text-xs font-medium text-[#211F1A] transition-colors hover:bg-[#F7EBDD]"
+                                    >
+                                        {cat === 'All' ? 'All Categories' : cat}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <CommunityButton onClick={() => navigate('/collections')}>
+                        Collections
+                    </CommunityButton>
                 </nav>
 
                 <div className="flex items-center gap-2.5">
-                    <JoinCommunityButton />
+                    <JoinCommunityButton
+                        leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                        onClick={() => navigate('/recipes/new')}
+                    >
+                        Share a Recipe
+                    </JoinCommunityButton>
                 </div>
             </header>
 

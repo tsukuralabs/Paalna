@@ -54,6 +54,13 @@ export const authMiddleware = async (
       });
     }
 
+    if (user.isApproved === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account is pending admin approval.",
+      });
+    }
+
     req.user = user;
     return next();
   } catch (err) {

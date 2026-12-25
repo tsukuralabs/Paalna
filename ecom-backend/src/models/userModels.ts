@@ -45,6 +45,11 @@ const User = sequelize.define(
       allowNull: false,
       defaultValue: false,
     },
+    isApproved: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    },
   },
   {
     tableName: "users",

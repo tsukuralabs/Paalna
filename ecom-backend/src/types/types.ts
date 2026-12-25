@@ -34,6 +34,7 @@ export interface AuthenticatedUser {
   isLoggedIn: boolean;
   isAdmin: boolean;
   isBan: boolean;
+  isApproved: boolean;
 }
 
 export interface AuthRequest extends Request {
@@ -45,6 +46,7 @@ export interface AuthRequest extends Request {
 export interface RecipeIngredient {
     name: string;
     quantity: string;
+    unit?: string;
 }
 
 export interface RecipeInstruction {
@@ -54,6 +56,16 @@ export interface RecipeInstruction {
 
 export type RecipeDifficulty = "Easy" | "Medium" | "Hard";
 
+export type DietaryPreference =
+    | "Vegetarian"
+    | "Non-vegetarian"
+    | "Vegan"
+    | "Gluten-Free"
+    | "Dairy-Free"
+    | "Paleo"
+    | "Keto"
+    | "Other";
+
 export interface RecipeBody {
     recipeTitle: string;
     difficulty: RecipeDifficulty;
@@ -62,7 +74,8 @@ export interface RecipeBody {
     ingredients: RecipeIngredient[];
     preparationTime: number;
     cookingTime: number;
-    instructions: RecipeInstruction[];
+    instructions: (RecipeInstruction | string)[];
     images?: string[];
     description?: string;
+    dietaryPreference: DietaryPreference;
 }
