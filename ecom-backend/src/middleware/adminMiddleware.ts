@@ -13,7 +13,7 @@ export const adminMiddleware = (
     });
   }
 
-  if (!req.user.isAdmin) {
+  if (!req.user?.isAdmin) {
     return res.status(403).json({
       success: false,
       message: "Forbidden. Admin access required.",

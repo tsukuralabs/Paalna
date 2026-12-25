@@ -11,6 +11,7 @@ export type AuthMode = 'login' | 'signup'
 
 interface AuthProps {
     initialMode?: AuthMode
+    isAdminPortal?: boolean
     onBackHome?: () => void
     onSuccess?: (mode: AuthMode, email: string) => void
 }
@@ -21,6 +22,7 @@ export { Login, Signup }
 
 export default function Auth({
     initialMode = 'login',
+    isAdminPortal = false,
     onBackHome,
     onSuccess,
 }: AuthProps) {
@@ -146,17 +148,19 @@ export default function Auth({
                         Back to Homepage
                     </a>
 
-                    <div className="hidden items-center gap-3 sm:flex">
-                        <span className="text-xs text-[#665F55]">
-                            {isLogin ? 'New here?' : 'Already have an account?'}
-                        </span>
-                        <JoinCommunityButton
-                            onClick={() => setMode(isLogin ? 'signup' : 'login')}
-                            className="border-transparent bg-[#173B2B] hover:bg-[#0D281D]"
-                        >
-                            {isLogin ? 'Join the Community' : 'Login'}
-                        </JoinCommunityButton>
-                    </div>
+                    {!isAdminPortal && (
+                        <div className="hidden items-center gap-3 sm:flex">
+                            <span className="text-xs text-[#665F55]">
+                                {isLogin ? 'New here?' : 'Already have an account?'}
+                            </span>
+                            <JoinCommunityButton
+                                onClick={() => setMode(isLogin ? 'signup' : 'login')}
+                                className="border-transparent bg-[#173B2B] hover:bg-[#0D281D]"
+                            >
+                                {isLogin ? 'Join the Community' : 'Login'}
+                            </JoinCommunityButton>
+                        </div>
+                    )}
                 </header>
 
                 {/* Centered Form Area */}
@@ -185,6 +189,7 @@ export default function Auth({
 
                     {isLogin ? (
                         <Login
+                            isAdminPortal={isAdminPortal}
                             onSwitchToSignup={() => setMode('signup')}
                             onSuccess={onSuccess}
                         />

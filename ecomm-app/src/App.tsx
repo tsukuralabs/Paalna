@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import './App.css'
 import Auth from './auth/Auth'
 import AddRecipeForm from './body/AddRecipeForm'
+import AdminDashboard from './body/AdminDashboard'
 import Favorites from './body/Favorites'
 import Hero from './body/Hero'
 import MyRecipes from './body/MyRecipes'
@@ -11,6 +12,7 @@ import TrendingRecipes from './body/TrendingRecipes'
 import { CommonText, Sidebar } from './components'
 import { fetchProfile } from './services/authService'
 import {
+  logout,
   selectAuthToken,
   selectAuthUser,
   selectIsAuthenticated,
@@ -69,8 +71,10 @@ function App() {
           dispatch(setUser(profileUser))
         }
       })
-      .catch(() => {
-        // Ignore profile refresh errors; existing auth state remains active
+      .catch((err: Error & { status?: number }) => {
+        if (!isCancelled && (err.status === 401 || err.status === 403)) {
+          dispatch(logout())
+        }
       })
 
     return () => {
@@ -80,90 +84,90 @@ function App() {
 
   const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin')
 
-  if (!isAuthenticated) {
-    return <Auth />
-  }
-
   return (
     <BrowserRouter>
-      <Sidebar
-        isOpen={isSidebarOpen}
-        onOpen={() => setIsSidebarOpen(true)}
-        onClose={() => setIsSidebarOpen(false)}
-      />
-      <main id="center">
+      {!isAuthenticated ? (
         <Routes>
-          <Route
-            path="/"
-            element={
-              <>
-                <Hero
-                  isSidebarOpen={isSidebarOpen}
-                  onOpenSidebar={() => setIsSidebarOpen(true)}
-                />
-                <TrendingRecipes />
-              </>
-            }
-          />
-          <Route path="/my-recipes" element={<MyRecipes />} />
-          <Route path="/recipes/new" element={<AddRecipeForm />} />
-          <Route path="/recipes/:recipeId" element={<RecipeDetail />} />
-          <Route
-            path="/dashboard"
-            element={
-              isAdmin ? (
-                <SectionPlaceholder
-                  title="Dashboard"
-                  subtitle="Admin overview of users, recipes, and platform activity."
-                />
-              ) : (
-                <Navigate to="/" replace />
-              )
-            }
-          />
-          <Route
-            path="/favorites"
-            element={<Favorites />}
-          />
-          <Route
-            path="/collections"
-            element={
-              <SectionPlaceholder
-                title="Collections"
-                subtitle="Organize your favorite recipes into curated collections."
-              />
-            }
-          />
-          <Route
-            path="/following"
-            element={
-              <SectionPlaceholder
-                title="Following"
-                subtitle="Chefs and food creators you follow."
-              />
-            }
-          />
-          <Route
-            path="/activity"
-            element={
-              <SectionPlaceholder
-                title="Activity"
-                subtitle="Recent likes, reviews, and community updates."
-              />
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <SectionPlaceholder
-                title="Settings"
-                subtitle="Manage your account preferences and profile."
-              />
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/admin/login" element={<Auth isAdminPortal />} />
+          <Route path="*" element={<Auth />} />
         </Routes>
-      </main>
+      ) : (
+        <>
+          <Sidebar
+            isOpen={isSidebarOpen}
+            onOpen={() => setIsSidebarOpen(true)}
+            onClose={() => setIsSidebarOpen(false)}
+          />
+          <main id="center">
+            <Routes>
+              <Route
+                path="/admin/login"
+                element={<Navigate to={isAdmin ? '/dashboard' : '/'} replace />}
+              />
+              <Route
+                path="/"
+                element={
+                  <>
+                    <Hero
+                      isSidebarOpen={isSidebarOpen}
+                      onOpenSidebar={() => setIsSidebarOpen(true)}
+                    />
+                    <TrendingRecipes />
+                  </>
+                }
+              />
+              <Route path="/my-recipes" element={<MyRecipes />} />
+              <Route path="/recipes/new" element={<AddRecipeForm />} />
+              <Route path="/recipes/:recipeId" element={<RecipeDetail />} />
+              <Route
+                path="/dashboard"
+                element={isAdmin ? <AdminDashboard /> : <Navigate to="/" replace />}
+              />
+              <Route
+                path="/favorites"
+                element={<Favorites />}
+              />
+              <Route
+                path="/collections"
+                element={
+                  <SectionPlaceholder
+                    title="Collections"
+                    subtitle="Organize your favorite recipes into curated collections."
+                  />
+                }
+              />
+              <Route
+                path="/following"
+                element={
+                  <SectionPlaceholder
+                    title="Following"
+                    subtitle="Chefs and food creators you follow."
+                  />
+                }
+              />
+              <Route
+                path="/activity"
+                element={
+                  <SectionPlaceholder
+                    title="Activity"
+                    subtitle="Recent likes, reviews, and community updates."
+                  />
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <SectionPlaceholder
+                    title="Settings"
+                    subtitle="Manage your account preferences and profile."
+                  />
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+        </>
+      )}
     </BrowserRouter>
   )
 }

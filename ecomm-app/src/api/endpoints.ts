@@ -42,6 +42,11 @@ export const URL = {
     UPDATE_REVIEW: 'v1/reviews',
     /** DELETE `v1/reviews/:reviewId` */
     DELETE_REVIEW: 'v1/reviews',
+
+    // Admin endpoints
+    ADMIN_DASHBOARD: 'v1/admin/dashboard',
+    ADMIN_USERS: 'v1/admin/users',
+    ADMIN_RECIPES: 'v1/admin/recipes',
 } as const;
 
 export const BASE_URL = API_URL || '';

@@ -105,7 +105,11 @@ export async function fetchProfile(token?: string | null): Promise<AuthUser> {
   }>(response)
 
   if (!response.ok || !data.success || !data.user) {
-    throw new Error(data.message || 'Unable to fetch user profile.')
+    const err = new Error(data.message || 'Unable to fetch user profile.') as Error & {
+      status?: number
+    }
+    err.status = response.status
+    throw err
   }
 
   return data.user

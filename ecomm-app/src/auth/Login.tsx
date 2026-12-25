@@ -1,17 +1,22 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { CommonText } from '../components'
 import { AuthSubmitButton } from '../components/buttons/Buttons'
-import { loginUser } from '../services/authService'
+import { fetchProfile, loginUser } from '../services/authService'
 import { setCredentials } from '../store/authSlice'
 import { useAppDispatch } from '../store/hooks'
 
 export interface LoginProps {
+    isAdminPortal?: boolean
     onSwitchToSignup: () => void
     onSuccess?: (mode: 'login', email: string) => void
 }
 
-export function Login({ onSwitchToSignup, onSuccess }: LoginProps) {
+export function Login({
+    isAdminPortal = false,
+    onSwitchToSignup,
+    onSuccess,
+}: LoginProps) {
     const dispatch = useAppDispatch()
     const [identifier, setIdentifier] = useState('')
     const [password, setPassword] = useState('')
@@ -39,7 +44,19 @@ export function Login({ onSwitchToSignup, onSuccess }: LoginProps) {
         try {
             setIsSubmitting(true)
             const res = await loginUser(payload)
-            dispatch(setCredentials({ token: res.token }))
+            const profileUser = await fetchProfile(res.token).catch(() => null)
+
+            if (isAdminPortal && !profileUser?.isAdmin) {
+                setError('Forbidden. Admin access required.')
+                return
+            }
+
+            dispatch(
+                setCredentials({
+                    token: res.token,
+                    ...(profileUser ? { user: profileUser } : {}),
+                }),
+            )
             setStatusMessage(res.message)
             onSuccess?.('login', trimmedIdentifier)
         } catch (err) {
@@ -52,6 +69,12 @@ export function Login({ onSwitchToSignup, onSuccess }: LoginProps) {
     return (
         <div className="w-full">
             <div className="text-center">
+                {isAdminPortal && (
+                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#D9BD7A] bg-[#F7EBDD] px-3 py-1 text-[11px] font-semibold text-[#173B2B]">
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Administrator Portal
+                    </span>
+                )}
                 <CommonText
                     as="h1"
                     family="heading"
@@ -60,7 +83,7 @@ export function Login({ onSwitchToSignup, onSuccess }: LoginProps) {
                     className="text-[32px] leading-tight tracking-tight sm:text-[36px]"
                     style={{ fontSize: undefined }}
                 >
-                    Welcome Back
+                    {isAdminPortal ? 'Admin Sign In' : 'Welcome Back'}
                 </CommonText>
                 <CommonText
                     as="p"
@@ -70,7 +93,9 @@ export function Login({ onSwitchToSignup, onSuccess }: LoginProps) {
                     className="mt-1.5 text-sm"
                     style={{ fontSize: undefined }}
                 >
-                    Sign in to your Recipe Haven account
+                    {isAdminPortal
+                        ? 'Sign in with your Recipe Haven administrator account'
+                        : 'Sign in to your Recipe Haven account'}
                 </CommonText>
             </div>
 
@@ -180,16 +205,18 @@ export function Login({ onSwitchToSignup, onSuccess }: LoginProps) {
                 .
             </p>
 
-            <p className="mt-3 text-center text-xs text-[#665F55]">
-                New User ?{' '}
-                <button
-                    type="button"
-                    onClick={onSwitchToSignup}
-                    className="cursor-pointer font-semibold text-[#173B2B] underline-offset-2 hover:underline"
-                >
-                    Create Account
-                </button>
-            </p>
+            {!isAdminPortal && (
+                <p className="mt-3 text-center text-xs text-[#665F55]">
+                    New User ?{' '}
+                    <button
+                        type="button"
+                        onClick={onSwitchToSignup}
+                        className="cursor-pointer font-semibold text-[#173B2B] underline-offset-2 hover:underline"
+                    >
+                        Create Account
+                    </button>
+                </p>
+            )}
         </div>
     )
 }
