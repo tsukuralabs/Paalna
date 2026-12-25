@@ -1,6 +1,7 @@
 import { Response } from "express";
 import { TryCatch } from "../middleware/errorMiddleware";
 import { AuthRequest } from "../types/types";
+import { getPagination } from "../helpers/pagination";
 import { validateSearch } from "../helpers/validation";
 import { Op } from "sequelize";
 import ErrorHandler from "../utils/errorHandler";
@@ -22,13 +23,14 @@ export const searchRecipe = TryCatch(
     }
 
     const searchQuery = validateSearch(req);
+    const { page, limit, offset } = getPagination(req);
 
-    const recipes = await Recipe.findAll({
+    const { count, rows: recipes } = await Recipe.findAndCountAll({
       where: {
         [Op.or]: [
           {
             recipeTitle: {
-              [Op.like]: `%${searchQuery}`,
+              [Op.like]: `%${searchQuery}%`,
             },
           },
           {
@@ -38,12 +40,20 @@ export const searchRecipe = TryCatch(
           },
         ],
       },
+      limit,
+      offset,
+      order: [["createdAt", "DESC"]],
     });
 
     return res.status(200).json({
       success: true,
       message: "Recipes fetched successfully",
-      totalRecipes: recipes.length,
+      pagination: {
+        totalRecipes: count,
+        currentPage: page,
+        totalPages: Math.ceil(count / limit),
+        pageSize: limit,
+      },
       recipes,
     });
   },

@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import type { Request, Response } from "express";
 import { Op, type Transaction } from "sequelize";
+import { getPagination } from "../helpers/pagination";
 import { validateUser } from "../helpers/validation";
 import { generateJwtToken } from "../services/tokenService";
 import type { AuthRequest, LoginBody, SignupBody } from "../types/types";
@@ -189,17 +190,26 @@ export const getUserRecipe = TryCatch(
       throw new ErrorHandler(400, "Invalid user ID.");
     }
 
-    const recipes = await Recipe.findAll({
+    const { page, limit, offset } = getPagination(req);
+
+    const { count, rows: recipes } = await Recipe.findAndCountAll({
       where: {
         userId: Number(userId),
       },
+      limit,
+      offset,
       order: [["createdAt", "DESC"]],
     });
 
     return res.status(200).json({
       success: true,
       message: "User recipes fetched successfully.",
-      totalRecipes: recipes.length,
+      pagination: {
+        totalRecipes: count,
+        currentPage: page,
+        totalPages: Math.ceil(count / limit),
+        pageSize: limit,
+      },
       recipes,
     });
   },
@@ -227,8 +237,10 @@ export const getUserFavorite = TryCatch(
       throw new ErrorHandler(404, "User not found.");
     }
 
+    const { page, limit, offset } = getPagination(req);
+
     // Fetch user's favorite recipes
-    const favorites = await Favorite.findAll({
+    const { count, rows: favorites } = await Favorite.findAndCountAll({
       where: {
         userId: parsedUserId,
       },
@@ -236,8 +248,11 @@ export const getUserFavorite = TryCatch(
         {
           model: Recipe,
           as: "Recipe",
+          required: true,
         },
       ],
+      limit,
+      offset,
       order: [["createdAt", "DESC"]],
     });
 
@@ -246,7 +261,12 @@ export const getUserFavorite = TryCatch(
     return res.status(200).json({
       success: true,
       message: "User favorites fetched successfully.",
-      totalFavorites: recipes.length,
+      pagination: {
+        totalFavorites: count,
+        currentPage: page,
+        totalPages: Math.ceil(count / limit),
+        pageSize: limit,
+      },
       favorites: recipes,
     });
 

@@ -1,5 +1,9 @@
 import type { Response } from "express";
-import { allowedEditRecipe, validateRecipe } from "../helpers/validation";
+import {
+  allowedEditRecipe,
+  validateRecipe,
+  validateRecipeUpdate,
+} from "../helpers/validation";
 import type { AuthRequest, RecipeBody } from "../types/types";
 import ErrorHandler from "../utils/errorHandler";
 
@@ -8,8 +12,8 @@ import { TryCatch } from "../middleware/errorMiddleware";
 
 const { Recipe } = require("../models/associations");
 
-export const createRecipe = async (req: AuthRequest, res: Response) => {
-  try {
+export const createRecipe = TryCatch(
+  async (req: AuthRequest, res: Response) => {
     if (!req.user) {
       throw new ErrorHandler(401, "Authentication required.");
     }
@@ -71,21 +75,8 @@ export const createRecipe = async (req: AuthRequest, res: Response) => {
       message: "Recipe created successfully.",
       recipe: newRecipe,
     });
-  } catch (err) {
-    if (err instanceof ErrorHandler) {
-      return res.status(err.statusCode).json({
-        success: false,
-        message: err.message,
-      });
-    }
-
-    console.log("Recipe creation Error:", err);
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error during recipe creation.",
-    });
-  }
-};
+  },
+);
 
 export const updateRecipe = TryCatch(
   async (req: AuthRequest, res: Response) => {
@@ -115,6 +106,8 @@ export const updateRecipe = TryCatch(
         "Please provide at least one field to update.",
       );
     }
+
+    validateRecipeUpdate(updates);
 
     const recipe = await Recipe.findByPk(recipeId);
 
@@ -147,8 +140,6 @@ export const deleteRecipe = TryCatch(
 
     const { recipeId } = req.params;
 
-    console.log("recipeId", recipeId);
-
     if (
       !recipeId ||
       !Number.isInteger(Number(recipeId)) ||
@@ -166,7 +157,7 @@ export const deleteRecipe = TryCatch(
     if (recipe.userId !== req.user.userId) {
       throw new ErrorHandler(
         403,
-        "You are not authorized to update this recipe.",
+        "You are not authorized to delete this recipe.",
       );
     }
 

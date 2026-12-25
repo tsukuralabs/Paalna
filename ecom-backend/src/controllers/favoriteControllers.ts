@@ -2,6 +2,7 @@ import { Response } from "express";
 import { TryCatch } from "../middleware/errorMiddleware";
 import { AuthRequest } from "../types/types";
 import ErrorHandler from "../utils/errorHandler";
+import { getPagination } from "../helpers/pagination";
 import { validateFavorite } from "../helpers/validation";
 import { UniqueConstraintError } from "sequelize";
 
@@ -89,17 +90,22 @@ export const getFavoriteRecipes = TryCatch(
     }
 
     const userId = req.user.userId;
+    const { page, limit, offset } = getPagination(req);
 
-    const recipes = await Recipe.findAll({
+    const { count, rows: recipes } = await Recipe.findAndCountAll({
       include: [
         {
           model: Favorite,
           as: "favorites",
           attributes: ["recipeId"],
           where: { userId },
-          required: false,
+          required: true,
         },
       ],
+      distinct: true,
+      limit,
+      offset,
+      order: [["createdAt", "DESC"]],
     });
 
     const formattedRecipes = recipes.map((recipe: any) => {
@@ -114,7 +120,12 @@ export const getFavoriteRecipes = TryCatch(
     return res.status(200).json({
       success: true,
       message: "Recipes fetched successfully.",
-      totalRecipes: formattedRecipes.length,
+      pagination: {
+        totalRecipes: count,
+        currentPage: page,
+        totalPages: Math.ceil(count / limit),
+        pageSize: limit,
+      },
       recipes: formattedRecipes,
     });
   },

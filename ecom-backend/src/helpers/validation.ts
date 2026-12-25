@@ -111,17 +111,105 @@ export const validateRecipe = (req: Request): void => {
 };
 
 export const allowedEditRecipe = (req: Request) => {
-    const allowedFields = [
-        "recipeTitle", "difficulty", "servings", "cuisine", "ingredients", "preparationTime", "cookingTime", "instructions"
-    ]
+  const allowedFields = [
+    "recipeTitle",
+    "difficulty",
+    "servings",
+    "cuisine",
+    "ingredients",
+    "preparationTime",
+    "cookingTime",
+    "instructions",
+    "images",
+    "description",
+  ];
 
-    const updates = Object.keys(req.body ?? {});
+  const updates = Object.keys(req.body ?? {});
 
-    // check if field is allowed or map through each field -> it is exist or not
-    const isValidField = updates.every((f) => allowedFields.includes(f));
+  // check if field is allowed or map through each field -> it is exist or not
+  const isValidField = updates.every((f) => allowedFields.includes(f));
 
-    return isValidField;
-}
+  return isValidField;
+};
+
+export const validateRecipeUpdate = (updates: Partial<RecipeBody>): void => {
+  if (
+    "recipeTitle" in updates &&
+    (typeof updates.recipeTitle !== "string" ||
+      validator.isEmpty(updates.recipeTitle.trim()))
+  ) {
+    throw new ErrorHandler(400, "Recipe title is required");
+  }
+
+  if (
+    "difficulty" in updates &&
+    (!updates.difficulty ||
+      !["Easy", "Medium", "Hard"].includes(updates.difficulty))
+  ) {
+    throw new ErrorHandler(400, "Valid recipe difficulty is required");
+  }
+
+  if (
+    "servings" in updates &&
+    (typeof updates.servings !== "number" ||
+      !Number.isInteger(updates.servings) ||
+      updates.servings <= 0)
+  ) {
+    throw new ErrorHandler(400, "Servings must be a positive integer");
+  }
+
+  if (
+    "cuisine" in updates &&
+    (typeof updates.cuisine !== "string" ||
+      validator.isEmpty(updates.cuisine.trim()))
+  ) {
+    throw new ErrorHandler(400, "Cuisine is required");
+  }
+
+  if (
+    "ingredients" in updates &&
+    (!Array.isArray(updates.ingredients) || updates.ingredients.length === 0)
+  ) {
+    throw new ErrorHandler(400, "At least one ingredient is required");
+  }
+
+  if (
+    "preparationTime" in updates &&
+    (typeof updates.preparationTime !== "number" ||
+      !Number.isInteger(updates.preparationTime) ||
+      updates.preparationTime < 0)
+  ) {
+    throw new ErrorHandler(400, "Valid preparation time is required");
+  }
+
+  if (
+    "cookingTime" in updates &&
+    (typeof updates.cookingTime !== "number" ||
+      !Number.isInteger(updates.cookingTime) ||
+      updates.cookingTime < 0)
+  ) {
+    throw new ErrorHandler(400, "Valid cooking time is required");
+  }
+
+  if (
+    "instructions" in updates &&
+    (!Array.isArray(updates.instructions) || updates.instructions.length === 0)
+  ) {
+    throw new ErrorHandler(400, "At least one instruction is required");
+  }
+
+  if (
+    "images" in updates &&
+    (!Array.isArray(updates.images) ||
+      !updates.images.every((image) => typeof image === "string"))
+  ) {
+    throw new ErrorHandler(400, "Images must be an array of strings");
+  }
+
+  if ("description" in updates && typeof updates.description !== "string") {
+    throw new ErrorHandler(400, "Description must be a string");
+  }
+};
 
 
 export const validateSearch = (req: Request): string => {
@@ -163,4 +251,57 @@ export const validateFavorite = (req: Request): number => {
   }
 
   return Number(recipeId);
+};
+
+export const validateProfileUpdate = (req: Request) => {
+  const body = req.body ?? {};
+  const allowedFields = ["username", "email", "phoneNumber"];
+  const keys = Object.keys(body);
+
+  const invalidFields = keys.filter((key) => !allowedFields.includes(key));
+  if (invalidFields.length > 0) {
+    throw new ErrorHandler(400, "Invalid fields provided.");
+  }
+
+  if (keys.length === 0) {
+    throw new ErrorHandler(400, "Please provide at least one field to update.");
+  }
+
+  const updates: {
+    username?: string;
+    email?: string;
+    phoneNumber?: string;
+  } = {};
+
+  if ("username" in body) {
+    if (
+      typeof body.username !== "string" ||
+      validator.isEmpty(body.username.trim())
+    ) {
+      throw new ErrorHandler(400, "Username must be a non-empty string.");
+    }
+    updates.username = body.username.trim();
+  }
+
+  if ("email" in body) {
+    if (
+      typeof body.email !== "string" ||
+      !validator.isEmail(body.email.trim())
+    ) {
+      throw new ErrorHandler(400, "Valid email is required.");
+    }
+    updates.email = body.email.trim().toLowerCase();
+  }
+
+  if ("phoneNumber" in body) {
+    if (
+      typeof body.phoneNumber !== "string" ||
+      validator.isEmpty(body.phoneNumber.trim())
+    ) {
+      throw new ErrorHandler(400, "Phone number must be a non-empty string.");
+    }
+    updates.phoneNumber = body.phoneNumber.trim();
+  }
+
+  return updates;
 };

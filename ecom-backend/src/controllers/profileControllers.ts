@@ -1,4 +1,6 @@
 import type { Response } from "express";
+import { UniqueConstraintError } from "sequelize";
+import { validateProfileUpdate } from "../helpers/validation";
 import ErrorHandler from "../utils/errorHandler";
 import { TryCatch } from "../middleware/errorMiddleware";
 import { AuthRequest } from "../types/types";
@@ -33,26 +35,7 @@ export const updateProfile = TryCatch(async (req: AuthRequest, res: Response) =>
       throw new ErrorHandler(401, "Authentication required.");
     }
 
-    const { username, email, phoneNumber } = req.body;
-
-    // Only allow these fields to be updated
-    const allowedFields = ["username", "email", "phoneNumber"];
-
-    const invalidFields = Object.keys(req.body).filter(
-      (key) => !allowedFields.includes(key),
-    );
-
-    if (invalidFields.length > 0) {
-      throw new ErrorHandler(400, "Invalid fields provided.");
-    }
-
-    // Check whether at least one field is provided
-    if (Object.keys(req.body).length === 0) {
-      throw new ErrorHandler(
-        400,
-        "Please provide at least one field to update.",
-      );
-    }
+    const updates = validateProfileUpdate(req);
 
     const user = await User.findByPk(req.user.userId);
 
@@ -60,12 +43,14 @@ export const updateProfile = TryCatch(async (req: AuthRequest, res: Response) =>
       throw new ErrorHandler(404, "User not found.");
     }
 
-    // Update only the provided fields
-    await user.update({
-      ...(username !== undefined && { username }),
-      ...(email !== undefined && { email }),
-      ...(phoneNumber !== undefined && { phoneNumber }),
-    });
+    try {
+      await user.update(updates);
+    } catch (err) {
+      if (err instanceof UniqueConstraintError) {
+        throw new ErrorHandler(409, "Email or phone number is already in use.");
+      }
+      throw err;
+    }
 
     // Return updated profile without password
     const updatedUser = await User.findByPk(req.user.userId, {

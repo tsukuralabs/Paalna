@@ -20,19 +20,26 @@ const allowedOrigins = new Set(
   ].filter(Boolean) as string[],
 );
 
+// app.use(express.json());
+// app.use(
+//   cors({
+//     origin: (
+//       origin: string | undefined,
+//       callback: (err: Error | null, allow?: boolean) => void,
+//     ) => {
+//       if (!origin || allowedOrigins.has(origin)) {
+//         callback(null, true);
+//         return;
+//       }
+//       callback(new Error(`CORS blocked for origin: ${origin}`));
+//     },
+//     credentials: true,
+//   }),
+// );
 app.use(express.json());
 app.use(
   cors({
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void,
-    ) => {
-      if (!origin || allowedOrigins.has(origin)) {
-        callback(null, true);
-        return;
-      }
-      callback(new Error(`CORS blocked for origin: ${origin}`));
-    },
+    origin: process.env.CLIENT_URL,
     credentials: true,
   }),
 );

@@ -13,17 +13,19 @@ const Favorite = sequelize.define(
       type: DataTypes.INTEGER,
       allowNull: false,
       references: {
-        model: "Users",
+        model: "users",
         key: "userId",
       },
+      onDelete: "CASCADE",
     },
     recipeId: {
       type: DataTypes.INTEGER,
       allowNull: false,
       references: {
-        model: "Recipes",
+        model: "recipes",
         key: "recipeId",
       },
+      onDelete: "CASCADE",
     },
   },
   {
