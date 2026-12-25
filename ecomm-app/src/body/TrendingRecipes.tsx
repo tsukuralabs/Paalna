@@ -687,7 +687,20 @@ const TrendingRecipes = ({
                                             </div>
 
                                             {/* Author */}
-                                            <div className="mt-auto flex items-center gap-1.5 pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    const targetId =
+                                                        recipe.author?.userId ??
+                                                        recipe.user?.userId ??
+                                                        recipe.userId
+                                                    if (targetId) {
+                                                        navigate(`/chefs/${targetId}`)
+                                                    }
+                                                }}
+                                                className="mt-auto flex cursor-pointer items-center gap-1.5 pt-1 text-left hover:underline"
+                                            >
                                                 {authorAvatar ? (
                                                     <img
                                                         src={authorAvatar}
@@ -716,7 +729,7 @@ const TrendingRecipes = ({
                                                 >
                                                     {authorName}
                                                 </CommonText>
-                                            </div>
+                                            </button>
                                         </div>
                                     </article>
                                 )

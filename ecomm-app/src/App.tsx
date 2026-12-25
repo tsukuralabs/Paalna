@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import './App.css'
 import Auth from './auth/Auth'
+import ActivityFeed from './body/ActivityFeed'
 import AddRecipeForm from './body/AddRecipeForm'
 import AdminDashboard from './body/AdminDashboard'
+import ChefProfile from './body/ChefProfile'
 import Favorites from './body/Favorites'
+import Following from './body/Following'
 import Hero from './body/Hero'
 import MyRecipes from './body/MyRecipes'
 import ProfileSettings from './body/ProfileSettings'
 import RecipeDetail from './body/RecipeDetail'
 import TrendingRecipes from './body/TrendingRecipes'
 import Collections from './body/Collections'
-import { CommonText, Sidebar } from './components'
+import { Sidebar } from './components'
 import { fetchProfile } from './services/authService'
 import {
   logout,
@@ -21,39 +24,6 @@ import {
   setUser,
 } from './store/authSlice'
 import { useAppDispatch, useAppSelector } from './store/hooks'
-import { colors } from './theme/colors'
-
-function SectionPlaceholder({
-  title,
-  subtitle,
-}: {
-  title: string
-  subtitle: string
-}) {
-  return (
-    <section
-      className="min-h-screen w-full px-6 py-10 pl-16 sm:px-10 sm:pl-16 lg:px-12 lg:pl-16"
-      style={{ backgroundColor: colors.background }}
-    >
-      <div className="mx-auto max-w-5xl space-y-2">
-        <CommonText
-          as="h1"
-          variant="h1"
-          family="heading"
-          weight="bold"
-          color="text"
-          className="text-3xl sm:text-4xl"
-          style={{ fontSize: undefined }}
-        >
-          {title}
-        </CommonText>
-        <CommonText as="p" variant="bodySm" color="textSecondary">
-          {subtitle}
-        </CommonText>
-      </div>
-    </section>
-  )
-}
 
 function App() {
   const dispatch = useAppDispatch()
@@ -136,24 +106,9 @@ function App() {
                 element={<Favorites />}
               />
               <Route path="/collections" element={<Collections />} />
-              <Route
-                path="/following"
-                element={
-                  <SectionPlaceholder
-                    title="Following"
-                    subtitle="Chefs and food creators you follow."
-                  />
-                }
-              />
-              <Route
-                path="/activity"
-                element={
-                  <SectionPlaceholder
-                    title="Activity"
-                    subtitle="Recent likes, reviews, and community updates."
-                  />
-                }
-              />
+              <Route path="/following" element={<Following />} />
+              <Route path="/activity" element={<ActivityFeed />} />
+              <Route path="/chefs/:userId" element={<ChefProfile />} />
               <Route path="/settings" element={<ProfileSettings />} />
               <Route path="/profile" element={<ProfileSettings />} />
               <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,6 +4,7 @@ const Favorite = require('../models/favoriteModels');
 const Review = require('../models/reviewModels');
 const Collection = require("../models/collectionModels");
 const CollectionRecipe = require("../models/collectionRecipeModels");
+const Follow = require("../models/followModels");
 
 //* ----------One to Many: Recipe ownership-----------//
 User.hasMany(Recipe, {
@@ -143,6 +144,43 @@ CollectionRecipe.belongsTo(Recipe, {
   as: "recipe",
 });
 
+//* ----------Many to Many: User Follows-----------//
+User.belongsToMany(User, {
+  through: Follow,
+  foreignKey: "followerId",
+  otherKey: "followingId",
+  as: "following",
+});
+
+User.belongsToMany(User, {
+  through: Follow,
+  foreignKey: "followingId",
+  otherKey: "followerId",
+  as: "followers",
+});
+
+User.hasMany(Follow, {
+  foreignKey: "followerId",
+  as: "followingLinks",
+  onDelete: "CASCADE",
+});
+
+User.hasMany(Follow, {
+  foreignKey: "followingId",
+  as: "followerLinks",
+  onDelete: "CASCADE",
+});
+
+Follow.belongsTo(User, {
+  foreignKey: "followerId",
+  as: "follower",
+});
+
+Follow.belongsTo(User, {
+  foreignKey: "followingId",
+  as: "followingUser",
+});
+
 module.exports = {
   User,
   Recipe,
@@ -150,4 +188,5 @@ module.exports = {
   Review,
   Collection,
   CollectionRecipe,
+  Follow,
 }

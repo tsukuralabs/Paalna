@@ -9,6 +9,8 @@ import {
   Plus,
   Star,
   Trash2,
+  UserCheck,
+  UserPlus,
   Utensils,
   UtensilsCrossed,
 } from 'lucide-react'
@@ -25,6 +27,11 @@ import {
 } from '../services/collectionService'
 import { addFavorite, getFavoriteRecipes, removeFavorite } from '../services/favoriteService'
 import { deleteRecipe, getRecipeById, type Recipe } from '../services/recipeService'
+import {
+  followUser,
+  getFollowStatus,
+  unfollowUser,
+} from '../services/socialService'
 import {
   createReview,
   deleteReview,
@@ -163,6 +170,10 @@ const RecipeDetail = () => {
   const [confirmDeleteRecipe, setConfirmDeleteRecipe] = useState<boolean>(false)
   const [recipeActionError, setRecipeActionError] = useState<string | null>(null)
 
+  const [isFollowingAuthor, setIsFollowingAuthor] = useState<boolean>(false)
+  const [authorFollowersCount, setAuthorFollowersCount] = useState<number | null>(null)
+  const [isFollowLoading, setIsFollowLoading] = useState<boolean>(false)
+
   const [collectionsOpen, setCollectionsOpen] = useState<boolean>(false)
   const [collections, setCollections] = useState<RecipeCollection[]>([])
   const [collectionsLoading, setCollectionsLoading] = useState<boolean>(false)
@@ -195,6 +206,24 @@ const RecipeDetail = () => {
   const [deletingReviewId, setDeletingReviewId] = useState<number | null>(null)
 
   const recipe = preloadedRecipe ?? fetchedRecipe
+  const authorUserId = recipe?.user?.userId ?? recipe?.author?.userId ?? recipe?.userId
+
+  useEffect(() => {
+    if (!authorUserId || !token) return
+    let isCancelled = false
+
+    getFollowStatus(authorUserId, token)
+      .then((res) => {
+        if (isCancelled) return
+        setIsFollowingAuthor(res.isFollowing)
+        setAuthorFollowersCount(res.followersCount)
+      })
+      .catch(() => undefined)
+
+    return () => {
+      isCancelled = true
+    }
+  }, [authorUserId, token])
 
   useEffect(() => {
     if (!recipeId) return
@@ -933,44 +962,93 @@ const RecipeDetail = () => {
           </div>
 
           {/* Author */}
-          <div className="flex items-center gap-3 pt-2">
-            {authorAvatar ? (
-              <img
-                src={authorAvatar}
-                alt={authorName}
-                className="h-11 w-11 rounded-full border object-cover"
-                style={{ borderColor: colors.border }}
-              />
-            ) : (
-              <span
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-                style={{ backgroundColor: colors.primary, color: colors.textOnDark }}
-                aria-hidden="true"
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => authorUserId && navigate(`/chefs/${authorUserId}`)}
+              className="flex cursor-pointer items-center gap-3 text-left"
+            >
+              {authorAvatar ? (
+                <img
+                  src={authorAvatar}
+                  alt={authorName}
+                  className="h-11 w-11 rounded-full border object-cover"
+                  style={{ borderColor: colors.border }}
+                />
+              ) : (
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                  style={{ backgroundColor: colors.primary, color: colors.textOnDark }}
+                  aria-hidden="true"
+                >
+                  {authorName.slice(0, 2).toUpperCase()}
+                </span>
+              )}
+              <div className="flex flex-col">
+                <CommonText
+                  as="span"
+                  variant="label"
+                  weight="bold"
+                  color="text"
+                  className="text-sm leading-snug hover:underline"
+                  style={{ fontSize: undefined }}
+                >
+                  {authorName}
+                </CommonText>
+                <CommonText
+                  as="span"
+                  variant="caption"
+                  color="textSecondary"
+                  className="text-xs"
+                  style={{ fontSize: undefined }}
+                >
+                  Food Creator
+                  {authorFollowersCount !== null
+                    ? ` • ${authorFollowersCount} ${authorFollowersCount === 1 ? 'follower' : 'followers'}`
+                    : ''}
+                </CommonText>
+              </div>
+            </button>
+
+            {!isOwner && authorUserId && (
+              <CommonButton
+                type="button"
+                size="sm"
+                variant={isFollowingAuthor ? 'outline' : 'primary'}
+                isLoading={isFollowLoading}
+                leftIcon={
+                  isFollowingAuthor ? (
+                    <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )
+                }
+                onClick={async () => {
+                  setIsFollowLoading(true)
+                  try {
+                    if (isFollowingAuthor) {
+                      const res = await unfollowUser(authorUserId, token)
+                      setIsFollowingAuthor(false)
+                      setAuthorFollowersCount(res.followersCount)
+                    } else {
+                      const res = await followUser(authorUserId, token)
+                      setIsFollowingAuthor(true)
+                      setAuthorFollowersCount(res.followersCount)
+                    }
+                  } catch (err) {
+                    setRecipeActionError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Unable to update follow status.',
+                    )
+                  } finally {
+                    setIsFollowLoading(false)
+                  }
+                }}
               >
-                {authorName.slice(0, 2).toUpperCase()}
-              </span>
+                {isFollowingAuthor ? 'Following' : 'Follow'}
+              </CommonButton>
             )}
-            <div className="flex flex-col">
-              <CommonText
-                as="span"
-                variant="label"
-                weight="bold"
-                color="text"
-                className="text-sm leading-snug"
-                style={{ fontSize: undefined }}
-              >
-                {authorName}
-              </CommonText>
-              <CommonText
-                as="span"
-                variant="caption"
-                color="textSecondary"
-                className="text-xs"
-                style={{ fontSize: undefined }}
-              >
-                Food Creator
-              </CommonText>
-            </div>
           </div>
         </div>
 

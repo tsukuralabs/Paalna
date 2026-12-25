@@ -26,6 +26,15 @@ export const URL = {
     // Collection endpoints
     COLLECTIONS: 'v1/collections',
 
+    // Social endpoints
+    SOCIAL_FOLLOW: 'v1/social/follow',
+    SOCIAL_STATUS: 'v1/social/status',
+    SOCIAL_USERS: 'v1/social/users',
+    SOCIAL_FOLLOWING: 'v1/social/following',
+    SOCIAL_FOLLOWERS: 'v1/social/followers',
+    SOCIAL_CREATORS: 'v1/social/creators',
+    SOCIAL_FEED: 'v1/social/feed',
+
     // Recipe endpoints
     CREATE_RECIPE: 'v1/recipes/create',
     GET_ALL_RECIPES: 'v1/recipes/allRecipe',
