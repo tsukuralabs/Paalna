@@ -32,6 +32,9 @@ function App() {
   const user = useAppSelector(selectAuthUser)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [selectedHeroCategory, setSelectedHeroCategory] = useState<string>('All')
+  const [heroSearchInput, setHeroSearchInput] = useState<string>('')
+  const [appliedSearch, setAppliedSearch] = useState<string>('')
+  const [browsePage, setBrowsePage] = useState<number>(1)
 
   useEffect(() => {
     if (!isAuthenticated || !token) return
@@ -84,11 +87,31 @@ function App() {
                     <Hero
                       isSidebarOpen={isSidebarOpen}
                       onOpenSidebar={() => setIsSidebarOpen(true)}
-                      onSelectCategory={(cat) => setSelectedHeroCategory(cat)}
+                      onSelectCategory={(cat) => {
+                        setSelectedHeroCategory(cat)
+                        setBrowsePage(1)
+                      }}
+                      searchInput={heroSearchInput}
+                      onSearchInputChange={setHeroSearchInput}
+                      onSearchSubmit={(query) => {
+                        setAppliedSearch(query)
+                        setBrowsePage(1)
+                      }}
                     />
                     <TrendingRecipes
                       category={selectedHeroCategory}
-                      onCategoryChange={setSelectedHeroCategory}
+                      onCategoryChange={(cat) => {
+                        setSelectedHeroCategory(cat)
+                        setBrowsePage(1)
+                      }}
+                      searchQuery={appliedSearch}
+                      onClearSearch={() => {
+                        setHeroSearchInput('')
+                        setAppliedSearch('')
+                        setBrowsePage(1)
+                      }}
+                      page={browsePage}
+                      onPageChange={setBrowsePage}
                     />
                   </>
                 }

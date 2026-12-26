@@ -1,15 +1,19 @@
 import {
+    ChefHat,
     ChevronLeft,
     ChevronRight,
+    Clock,
     Search,
     SlidersHorizontal,
+    Sparkles,
     Star,
+    Utensils,
     UtensilsCrossed,
     X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CardsSkeleton, CommonButton, CommonText, RecipeImage } from '../components'
+import { CardsSkeleton, CommonButton, CommonSelect, CommonText, RecipeImage } from '../components'
 import {
     FavoriteRecipeButton,
     HighestRatedButton,
@@ -35,6 +39,10 @@ type TrendingFilter = 'recent' | 'liked' | 'rated'
 interface TrendingRecipesProps {
     category?: string
     onCategoryChange?: (category: string) => void
+    searchQuery?: string
+    onClearSearch?: () => void
+    page?: number
+    onPageChange?: (page: number) => void
 }
 
 const CUISINE_OPTIONS = [
@@ -95,6 +103,10 @@ function getInitials(name: string): string {
 const TrendingRecipes = ({
     category: controlledCategory,
     onCategoryChange,
+    searchQuery = '',
+    onClearSearch,
+    page: controlledPage,
+    onPageChange,
 }: TrendingRecipesProps) => {
     const navigate = useNavigate()
     const token = useAppSelector(selectAuthToken)
@@ -107,15 +119,24 @@ const TrendingRecipes = ({
         totalPages: 1,
         pageSize: 10,
     })
-    const [page, setPage] = useState<number>(1)
+    const [internalPage, setInternalPage] = useState<number>(1)
     const [activeSort, setActiveSort] = useState<TrendingFilter>('recent')
 
-    const [searchInput, setSearchInput] = useState<string>('')
-    const [appliedSearch, setAppliedSearch] = useState<string>('')
+    const appliedSearch = searchQuery.trim()
     const [internalCategory, setInternalCategory] = useState<string>('All')
     const [dietaryPreference, setDietaryPreference] = useState<string>('All')
     const [difficulty, setDifficulty] = useState<string>('All')
     const [maxPrepTime, setMaxPrepTime] = useState<string>('')
+
+    const page = controlledPage ?? internalPage
+    const setPage = (next: number | ((prev: number) => number)) => {
+        if (onPageChange) {
+            const resolved = typeof next === 'function' ? next(page) : next
+            onPageChange(resolved)
+        } else {
+            setInternalPage(next)
+        }
+    }
 
     const category = controlledCategory ?? internalCategory
     const updateCategory = (nextCategory: string) => {
@@ -147,7 +168,25 @@ const TrendingRecipes = ({
 
         const fetchRecipes = async () => {
             if (isDefaultBrowse) {
-                return getAllRecipes({ page, limit: 10 }, token)
+                const firstPage = await getAllRecipes({ page: 1, limit: 100 }, token)
+                if (firstPage.pagination.totalPages <= 1) {
+                    return firstPage
+                }
+                const allRecipes = [...firstPage.recipes]
+                for (let nextPage = 2; nextPage <= firstPage.pagination.totalPages; nextPage++) {
+                    const pageRes = await getAllRecipes({ page: nextPage, limit: 100 }, token)
+                    allRecipes.push(...pageRes.recipes)
+                }
+                return {
+                    ...firstPage,
+                    recipes: allRecipes,
+                    pagination: {
+                        totalRecipes: allRecipes.length,
+                        currentPage: 1,
+                        totalPages: 1,
+                        pageSize: allRecipes.length || 100,
+                    },
+                }
             }
             if (appliedSearch && !hasFilters && appliedSearch.length >= 2) {
                 return searchRecipes({ q: appliedSearch, page, limit: 10 }, token)
@@ -225,15 +264,8 @@ const TrendingRecipes = ({
         currentRequestKey,
     ])
 
-    const handleSearchSubmit = (e: FormEvent) => {
-        e.preventDefault()
-        setPage(1)
-        setAppliedSearch(searchInput.trim())
-    }
-
     const handleClearAll = () => {
-        setSearchInput('')
-        setAppliedSearch('')
+        onClearSearch?.()
         updateCategory('All')
         setDietaryPreference('All')
         setDifficulty('All')
@@ -307,7 +339,7 @@ const TrendingRecipes = ({
                         className="text-2xl sm:text-3xl tracking-tight"
                         style={{ fontSize: undefined }}
                     >
-                        {hasActiveSearchOrFilters ? 'Discover Recipes' : 'Trending Recipes'}
+                        {hasActiveSearchOrFilters ? 'Discover Recipes' : 'Recipes'}
                     </CommonText>
                     <CommonText
                         as="p"
@@ -349,144 +381,116 @@ const TrendingRecipes = ({
                 </div>
             </div>
 
-            {/* Search & Filters Bar */}
-            <div
-                className="mt-6 space-y-3 rounded-2xl border p-4"
-                style={{
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                }}
-            >
-                <form
-                    onSubmit={handleSearchSubmit}
-                    className="flex flex-col gap-3 sm:flex-row"
+            {/* Inline Filters Bar */}
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+                <span
+                    className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold"
+                    style={{ color: colors.textSecondary }}
                 >
-                    <div className="relative flex-1">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
-                            style={{ color: colors.textMuted }}
-                            aria-hidden="true"
-                        />
-                        <input
-                            type="text"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder="Search by recipe name, ingredients (e.g. chicken, garlic), or cuisine..."
-                            aria-label="Search recipes"
-                            className="h-10 w-full rounded-full border bg-white pr-9 pl-10 text-sm outline-none focus:border-[#173B2B]"
-                            style={{ borderColor: colors.border, color: colors.text }}
-                        />
-                        {searchInput && (
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    Filter by:
+                </span>
+
+                {appliedSearch && (
+                    <span
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium shadow-xs"
+                        style={{
+                            backgroundColor: '#173B2B',
+                            borderColor: '#173B2B',
+                            color: '#FFF8EF',
+                        }}
+                    >
+                        <Search className="h-3 w-3 text-[#D9BD7A]" aria-hidden="true" />
+                        &ldquo;{appliedSearch}&rdquo;
+                        {onClearSearch && (
                             <button
                                 type="button"
-                                aria-label="Clear search text"
-                                onClick={() => {
-                                    setSearchInput('')
-                                    if (appliedSearch) {
-                                        setAppliedSearch('')
-                                        setPage(1)
-                                    }
-                                }}
-                                className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-[#8A8175] hover:text-[#211F1A]"
+                                aria-label="Clear search"
+                                onClick={onClearSearch}
+                                className="ml-0.5 cursor-pointer rounded-full text-[#FFF8EF]/80 hover:text-[#FFF8EF]"
                             >
-                                <X className="h-4 w-4" aria-hidden="true" />
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                         )}
-                    </div>
-
-                    <CommonButton type="submit" variant="primary" size="md">
-                        Search
-                    </CommonButton>
-                </form>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <span
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
-                        style={{ color: colors.textSecondary }}
-                    >
-                        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                        Filters:
                     </span>
+                )}
 
-                    <select
-                        aria-label="Filter by category"
-                        value={category}
-                        onChange={(e) => {
-                            updateCategory(e.target.value)
-                            setPage(1)
-                        }}
-                        className="h-9 rounded-full border bg-white px-3 text-xs font-medium outline-none focus:border-[#173B2B]"
-                        style={{ borderColor: colors.border, color: colors.text }}
+                <CommonSelect
+                    ariaLabel="Filter by category"
+                    variant="pill"
+                    isActive={category !== 'All'}
+                    leftIcon={<Utensils className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />}
+                    value={category}
+                    onChange={(val) => {
+                        updateCategory(val)
+                        setPage(1)
+                    }}
+                    options={CUISINE_OPTIONS.map((c) => ({
+                        value: c,
+                        label: c === 'All' ? 'All Categories' : c,
+                    }))}
+                />
+
+                <CommonSelect
+                    ariaLabel="Filter by dietary preference"
+                    variant="pill"
+                    isActive={dietaryPreference !== 'All'}
+                    leftIcon={<Sparkles className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />}
+                    value={dietaryPreference}
+                    onChange={(val) => {
+                        setDietaryPreference(val)
+                        setPage(1)
+                    }}
+                    options={[
+                        { value: 'All', label: 'All Dietary' },
+                        ...DIETARY_PREFERENCES.map((pref) => ({
+                            value: pref,
+                            label: pref,
+                        })),
+                    ]}
+                />
+
+                <CommonSelect
+                    ariaLabel="Filter by difficulty"
+                    variant="pill"
+                    isActive={difficulty !== 'All'}
+                    leftIcon={<ChefHat className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />}
+                    value={difficulty}
+                    onChange={(val) => {
+                        setDifficulty(val)
+                        setPage(1)
+                    }}
+                    options={[
+                        { value: 'All', label: 'All Difficulty' },
+                        { value: 'Easy', label: 'Easy' },
+                        { value: 'Medium', label: 'Medium' },
+                        { value: 'Hard', label: 'Hard' },
+                    ]}
+                />
+
+                <CommonSelect
+                    ariaLabel="Filter by preparation time"
+                    variant="pill"
+                    isActive={maxPrepTime !== ''}
+                    leftIcon={<Clock className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />}
+                    value={maxPrepTime}
+                    onChange={(val) => {
+                        setMaxPrepTime(val)
+                        setPage(1)
+                    }}
+                    options={PREP_TIME_OPTIONS}
+                />
+
+                {hasActiveSearchOrFilters && (
+                    <button
+                        type="button"
+                        onClick={handleClearAll}
+                        className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[#E5D7C6] bg-white px-3 text-xs font-semibold text-[#B84D3D] transition-colors hover:bg-[#FDECEC]"
                     >
-                        {CUISINE_OPTIONS.map((c) => (
-                            <option key={c} value={c}>
-                                {c === 'All' ? 'All Categories' : c}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select
-                        aria-label="Filter by dietary preference"
-                        value={dietaryPreference}
-                        onChange={(e) => {
-                            setDietaryPreference(e.target.value)
-                            setPage(1)
-                        }}
-                        className="h-9 rounded-full border bg-white px-3 text-xs font-medium outline-none focus:border-[#173B2B]"
-                        style={{ borderColor: colors.border, color: colors.text }}
-                    >
-                        <option value="All">All Dietary</option>
-                        {DIETARY_PREFERENCES.map((pref) => (
-                            <option key={pref} value={pref}>
-                                {pref}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select
-                        aria-label="Filter by difficulty"
-                        value={difficulty}
-                        onChange={(e) => {
-                            setDifficulty(e.target.value)
-                            setPage(1)
-                        }}
-                        className="h-9 rounded-full border bg-white px-3 text-xs font-medium outline-none focus:border-[#173B2B]"
-                        style={{ borderColor: colors.border, color: colors.text }}
-                    >
-                        <option value="All">All Difficulty</option>
-                        <option value="Easy">Easy</option>
-                        <option value="Medium">Medium</option>
-                        <option value="Hard">Hard</option>
-                    </select>
-
-                    <select
-                        aria-label="Filter by preparation time"
-                        value={maxPrepTime}
-                        onChange={(e) => {
-                            setMaxPrepTime(e.target.value)
-                            setPage(1)
-                        }}
-                        className="h-9 rounded-full border bg-white px-3 text-xs font-medium outline-none focus:border-[#173B2B]"
-                        style={{ borderColor: colors.border, color: colors.text }}
-                    >
-                        {PREP_TIME_OPTIONS.map((opt) => (
-                            <option key={opt.label} value={opt.value}>
-                                {opt.label}
-                            </option>
-                        ))}
-                    </select>
-
-                    {hasActiveSearchOrFilters && (
-                        <button
-                            type="button"
-                            onClick={handleClearAll}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#B84D3D] hover:bg-[#FDECEC]"
-                        >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
-                            Clear Filters
-                        </button>
-                    )}
-                </div>
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        Clear
+                    </button>
+                )}
             </div>
 
             {/* Content */}

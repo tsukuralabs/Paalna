@@ -1,5 +1,5 @@
-import { ChefHat, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { Check, ChefHat, ChevronDown, Plus, Search, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import foodBanner from '../assets/images/food-banner.png'
 import { CommonText } from '../components'
@@ -16,6 +16,9 @@ interface HeroProps {
     isSidebarOpen?: boolean
     onOpenSidebar?: () => void
     onSelectCategory?: (category: string) => void
+    searchInput?: string
+    onSearchInputChange?: (value: string) => void
+    onSearchSubmit?: (query: string) => void
 }
 
 const CATEGORIES = [
@@ -30,9 +33,52 @@ const CATEGORIES = [
     'Continental',
 ]
 
-const Hero = ({ isSidebarOpen = false, onOpenSidebar, onSelectCategory }: HeroProps) => {
+const Hero = ({
+    isSidebarOpen = false,
+    onOpenSidebar,
+    onSelectCategory,
+    searchInput = '',
+    onSearchInputChange,
+    onSearchSubmit,
+}: HeroProps) => {
     const navigate = useNavigate()
     const [categoriesOpen, setCategoriesOpen] = useState(false)
+    const [selectedCategory, setSelectedCategory] = useState('All')
+    const [internalSearch, setInternalSearch] = useState('')
+    const categoryMenuRef = useRef<HTMLDivElement | null>(null)
+
+    const currentSearch = onSearchInputChange ? searchInput : internalSearch
+    const updateSearch = (value: string) => {
+        if (onSearchInputChange) {
+            onSearchInputChange(value)
+        } else {
+            setInternalSearch(value)
+        }
+    }
+
+    const handleSearchFormSubmit = (e: FormEvent) => {
+        e.preventDefault()
+        onSearchSubmit?.(currentSearch.trim())
+        scrollToBrowse()
+    }
+
+    useEffect(() => {
+        if (!categoriesOpen) return
+        const handleOutside = (e: MouseEvent) => {
+            if (categoryMenuRef.current && !categoryMenuRef.current.contains(e.target as Node)) {
+                setCategoriesOpen(false)
+            }
+        }
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setCategoriesOpen(false)
+        }
+        document.addEventListener('mousedown', handleOutside)
+        document.addEventListener('keydown', handleEscape)
+        return () => {
+            document.removeEventListener('mousedown', handleOutside)
+            document.removeEventListener('keydown', handleEscape)
+        }
+    }, [categoriesOpen])
 
     const scrollToBrowse = () => {
         const el = document.getElementById('browse-recipes')
@@ -100,33 +146,50 @@ const Hero = ({ isSidebarOpen = false, onOpenSidebar, onSelectCategory }: HeroPr
                         }}
                     />
                     <DiscoverButton onClick={scrollToBrowse} />
-                    <div className="relative">
+                    <div ref={categoryMenuRef} className="relative">
                         <CategoryButton
+                            isActive={categoriesOpen || selectedCategory !== 'All'}
                             onClick={() => setCategoriesOpen((prev) => !prev)}
                             aria-expanded={categoriesOpen}
+                            rightIcon={
+                                <ChevronDown
+                                    className={`h-3.5 w-3.5 opacity-85 transition-transform duration-150 ${categoriesOpen ? 'rotate-180' : ''}`}
+                                    aria-hidden="true"
+                                />
+                            }
                         />
                         {categoriesOpen && (
                             <div
-                                className="absolute top-11 left-0 z-30 w-44 rounded-xl border py-1.5 shadow-xl"
-                                style={{
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                }}
+                                role="menu"
+                                className="absolute top-11 left-0 z-30 w-48 rounded-2xl border border-[#E5D7C6] bg-[#FFFAF4] p-1.5 shadow-[0_12px_32px_rgba(40,28,15,0.18)]"
                             >
-                                {CATEGORIES.map((cat) => (
-                                    <button
-                                        key={cat}
-                                        type="button"
-                                        onClick={() => {
-                                            setCategoriesOpen(false)
-                                            onSelectCategory?.(cat)
-                                            scrollToBrowse()
-                                        }}
-                                        className="block w-full cursor-pointer px-4 py-1.5 text-left text-xs font-medium text-[#211F1A] transition-colors hover:bg-[#F7EBDD]"
-                                    >
-                                        {cat === 'All' ? 'All Categories' : cat}
-                                    </button>
-                                ))}
+                                {CATEGORIES.map((cat) => {
+                                    const isSelected = cat === selectedCategory
+                                    return (
+                                        <button
+                                            key={cat}
+                                            type="button"
+                                            role="menuitemradio"
+                                            aria-checked={isSelected}
+                                            onClick={() => {
+                                                setSelectedCategory(cat)
+                                                setCategoriesOpen(false)
+                                                onSelectCategory?.(cat)
+                                                scrollToBrowse()
+                                            }}
+                                            className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors ${
+                                                isSelected
+                                                    ? 'bg-[#173B2B] text-[#FFF8EF]'
+                                                    : 'text-[#211F1A] hover:bg-[#F7EBDD]'
+                                            }`}
+                                        >
+                                            <span>{cat === 'All' ? 'All Categories' : cat}</span>
+                                            {isSelected && (
+                                                <Check className="h-3.5 w-3.5 text-[#D9BD7A]" aria-hidden="true" />
+                                            )}
+                                        </button>
+                                    )
+                                })}
                             </div>
                         )}
                     </div>
@@ -136,6 +199,37 @@ const Hero = ({ isSidebarOpen = false, onOpenSidebar, onSelectCategory }: HeroPr
                 </nav>
 
                 <div className="flex items-center gap-2.5">
+                    <form
+                        onSubmit={handleSearchFormSubmit}
+                        className="flex h-9 items-center gap-2 rounded-full border border-white/80 bg-white pr-2.5 pl-3.5 shadow-sm transition-all focus-within:border-[#D9BD7A] focus-within:ring-2 focus-within:ring-[#D9BD7A]/35"
+                    >
+                        <Search
+                            className="h-3.5 w-3.5 shrink-0 text-[#665F55]"
+                            aria-hidden="true"
+                        />
+                        <input
+                            type="text"
+                            value={currentSearch}
+                            onChange={(e) => updateSearch(e.target.value)}
+                            placeholder="Search recipes..."
+                            aria-label="Search recipes"
+                            className="w-28 bg-transparent text-xs font-medium text-[#211F1A] placeholder:text-[#8A8175] outline-none sm:w-44 md:w-56"
+                        />
+                        {currentSearch && (
+                            <button
+                                type="button"
+                                aria-label="Clear search"
+                                onClick={() => {
+                                    updateSearch('')
+                                    onSearchSubmit?.('')
+                                }}
+                                className="flex cursor-pointer items-center justify-center rounded-full p-0.5 text-[#8A8175] transition-colors hover:text-[#211F1A]"
+                            >
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                        )}
+                    </form>
+
                     <JoinCommunityButton
                         leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                         onClick={() => navigate('/recipes/new')}

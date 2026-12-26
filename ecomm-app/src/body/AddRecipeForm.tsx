@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { CommonButton, CommonText, RecipeImage, Skeleton } from '../components'
+import { CommonButton, CommonSelect, CommonText, RecipeImage, Skeleton } from '../components'
 import { BackButton, PublishRecipeButton } from '../components/buttons/Buttons'
 import {
   createRecipe,
@@ -153,8 +153,8 @@ const AddRecipeForm = () => {
   )
   const [difficulty, setDifficulty] = useState<RecipeDifficulty>(
     (preloadedRecipe?.difficulty as RecipeDifficulty) ??
-      initialDraft?.difficulty ??
-      'Medium',
+    initialDraft?.difficulty ??
+    'Medium',
   )
   const [dietaryPreference, setDietaryPreference] = useState<DietaryPreference>(
     preloadedRecipe
@@ -196,12 +196,8 @@ const AddRecipeForm = () => {
   )
   const [images, setImages] = useState<string[]>(
     preloadedRecipe
-      ? preloadedRecipe.images && preloadedRecipe.images.length > 0
-        ? preloadedRecipe.images
-        : ['']
-      : initialDraft?.images?.length
-        ? initialDraft.images
-        : [''],
+      ? preloadedRecipe.images ?? []
+      : initialDraft?.images ?? [],
   )
 
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -230,7 +226,7 @@ const AddRecipeForm = () => {
         setDescription(r.description ?? '')
         setIngredients(normalizeIngredients(r.ingredients))
         setInstructions(normalizeInstructions(r.instructions))
-        setImages(r.images && r.images.length > 0 ? r.images : [''])
+        setImages(r.images ?? [])
         setError(null)
       })
       .catch((err) => {
@@ -294,13 +290,10 @@ const AddRecipeForm = () => {
     setInstructions((prev) => prev.map((step, idx) => (idx === index ? value : step)))
   }
 
-  const handleImageChange = (index: number, value: string) => {
-    setImages((prev) => prev.map((url, idx) => (idx === index ? value : url)))
-  }
-
   const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
-    if (!files || files.length === 0) return
+    const firstFile = files?.[0]
+    if (!files || !firstFile) return
 
     setError(null)
     setIsUploadingImage(true)
@@ -425,6 +418,14 @@ const AddRecipeForm = () => {
       style={{ backgroundColor: colors.background }}
     >
       <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={(e) => void handleFileUpload(e)}
+          className="hidden"
+        />
         {/* Header Bar */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1.5">
@@ -525,9 +526,10 @@ const AddRecipeForm = () => {
                 {/* Cover Thumbnail with Pencil Badge */}
                 <button
                   type="button"
-                  onClick={() => setActiveTab('images')}
-                  title="Edit recipe image URL"
-                  className="relative flex h-36 w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border sm:w-36"
+                  disabled={isUploadingImage}
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Select image from device"
+                  className="relative flex h-36 w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border transition-colors hover:border-[#173B2B] disabled:cursor-wait disabled:opacity-70 sm:w-36"
                   style={{
                     backgroundColor: colors.backgroundAlt,
                     borderColor: colors.border,
@@ -540,13 +542,13 @@ const AddRecipeForm = () => {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex flex-col items-center gap-1 text-center">
+                    <div className="flex flex-col items-center gap-1.5 px-2 text-center">
                       <ImageIcon
                         className="h-6 w-6 opacity-60"
                         style={{ color: colors.textMuted }}
                       />
-                      <span className="text-[11px]" style={{ color: colors.textMuted }}>
-                        Add Image URL
+                      <span className="text-[11px] font-medium leading-tight" style={{ color: colors.textMuted }}>
+                        {isUploadingImage ? 'Uploading...' : 'Select image from device'}
                       </span>
                     </div>
                   )}
@@ -588,27 +590,21 @@ const AddRecipeForm = () => {
                       >
                         Cuisine
                       </label>
-                      <div className="relative flex items-center">
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-2.5 text-sm leading-none"
-                        >
-                          {CUISINE_FLAGS[cuisine] ?? '🍽️'}
-                        </span>
-                        <select
-                          id="recipe-cuisine"
-                          value={cuisine}
-                          onChange={(e) => setCuisine(e.target.value)}
-                          className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
-                          style={{ borderColor: colors.border, color: colors.text }}
-                        >
-                          {cuisineOptions.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      <CommonSelect
+                        id="recipe-cuisine"
+                        ariaLabel="Cuisine"
+                        value={cuisine}
+                        onChange={setCuisine}
+                        options={cuisineOptions.map((c) => ({
+                          value: c,
+                          label: c,
+                          icon: (
+                            <span aria-hidden="true" className="text-sm leading-none">
+                              {CUISINE_FLAGS[c] ?? '🍽️'}
+                            </span>
+                          ),
+                        }))}
+                      />
                     </div>
 
                     <div>
@@ -619,23 +615,24 @@ const AddRecipeForm = () => {
                       >
                         Difficulty
                       </label>
-                      <div className="relative flex items-center">
-                        <ChefHat
-                          className="pointer-events-none absolute left-2.5 h-4 w-4"
-                          style={{ color: colors.warning }}
-                        />
-                        <select
-                          id="recipe-difficulty"
-                          value={difficulty}
-                          onChange={(e) => setDifficulty(e.target.value as RecipeDifficulty)}
-                          className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
-                          style={{ borderColor: colors.border, color: colors.text }}
-                        >
-                          <option value="Easy">Easy</option>
-                          <option value="Medium">Medium</option>
-                          <option value="Hard">Hard</option>
-                        </select>
-                      </div>
+                      <CommonSelect
+                        id="recipe-difficulty"
+                        ariaLabel="Difficulty"
+                        value={difficulty}
+                        onChange={(val) => setDifficulty(val as RecipeDifficulty)}
+                        leftIcon={
+                          <ChefHat
+                            className="h-4 w-4"
+                            style={{ color: colors.warning }}
+                            aria-hidden="true"
+                          />
+                        }
+                        options={[
+                          { value: 'Easy', label: 'Easy' },
+                          { value: 'Medium', label: 'Medium' },
+                          { value: 'Hard', label: 'Hard' },
+                        ]}
+                      />
                     </div>
 
                     <div>
@@ -646,27 +643,25 @@ const AddRecipeForm = () => {
                       >
                         Dietary Preference
                       </label>
-                      <div className="relative flex items-center">
-                        <Sparkles
-                          className="pointer-events-none absolute left-2.5 h-4 w-4"
-                          style={{ color: colors.primary }}
-                        />
-                        <select
-                          id="recipe-dietary"
-                          value={dietaryPreference}
-                          onChange={(e) =>
-                            setDietaryPreference(e.target.value as DietaryPreference)
-                          }
-                          className="w-full rounded-lg border bg-white py-2 pr-2.5 pl-8 text-sm outline-none focus:border-[#173B2B]"
-                          style={{ borderColor: colors.border, color: colors.text }}
-                        >
-                          {DIETARY_PREFERENCES.map((pref) => (
-                            <option key={pref} value={pref}>
-                              {pref}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      <CommonSelect
+                        id="recipe-dietary"
+                        ariaLabel="Dietary Preference"
+                        value={dietaryPreference}
+                        onChange={(val) =>
+                          setDietaryPreference(val as DietaryPreference)
+                        }
+                        leftIcon={
+                          <Sparkles
+                            className="h-4 w-4"
+                            style={{ color: colors.primary }}
+                            aria-hidden="true"
+                          />
+                        }
+                        options={DIETARY_PREFERENCES.map((pref) => ({
+                          value: pref,
+                          label: pref,
+                        }))}
+                      />
                     </div>
                   </div>
 
@@ -861,20 +856,19 @@ const AddRecipeForm = () => {
                             className="w-20 rounded-lg border bg-white px-2.5 py-2 text-sm outline-none focus:border-[#173B2B]"
                             style={{ borderColor: colors.border }}
                           />
-                          <select
-                            value={row.unit}
-                            onChange={(e) =>
-                              handleIngredientChange(idx, 'unit', e.target.value)
-                            }
-                            className="w-24 rounded-lg border bg-white px-2 py-2 text-sm outline-none focus:border-[#173B2B]"
-                            style={{ borderColor: colors.border }}
-                          >
-                            {UNITS.map((unit) => (
-                              <option key={unit} value={unit}>
-                                {unit}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="w-28 shrink-0">
+                            <CommonSelect
+                              ariaLabel={`Ingredient ${idx + 1} unit`}
+                              value={row.unit}
+                              onChange={(val) =>
+                                handleIngredientChange(idx, 'unit', val)
+                              }
+                              options={UNITS.map((unit) => ({
+                                value: unit,
+                                label: unit,
+                              }))}
+                            />
+                          </div>
                           <button
                             type="button"
                             onClick={() =>
@@ -974,94 +968,79 @@ const AddRecipeForm = () => {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <CommonText as="h3" variant="h3" weight="bold" color="text">
-                          Recipe Images (S3 Upload)
+                          Recipe Images
                         </CommonText>
                         <CommonText variant="caption" color="textSecondary">
-                          Upload images directly to S3 — only the permanent S3 key is saved in the database
+                          Select images from your device to upload directly to S3
                         </CommonText>
                       </div>
 
-                      <div>
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                          multiple
-                          onChange={(e) => void handleFileUpload(e)}
-                          className="hidden"
-                        />
-                        <CommonButton
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          isLoading={isUploadingImage}
-                          leftIcon={<Upload className="h-3.5 w-3.5" aria-hidden="true" />}
-                          onClick={() => fileInputRef.current?.click()}
-                        >
-                          {isUploadingImage ? 'Uploading...' : 'Upload to S3'}
-                        </CommonButton>
-                      </div>
+                      <CommonButton
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        isLoading={isUploadingImage}
+                        leftIcon={<Upload className="h-3.5 w-3.5" aria-hidden="true" />}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        {isUploadingImage ? 'Uploading...' : 'Select Image from Device'}
+                      </CommonButton>
                     </div>
 
-                    <div className="space-y-2.5">
-                      {images.map((url, idx) => (
-                        <div key={idx} className="flex items-center gap-2">
+                    {validImages.length === 0 ? (
+                      <button
+                        type="button"
+                        disabled={isUploadingImage}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-8 text-center transition-colors hover:border-[#173B2B] hover:bg-[#F7EBDD]/40 disabled:cursor-wait"
+                        style={{
+                          borderColor: colors.border,
+                          backgroundColor: colors.white,
+                        }}
+                      >
+                        <Upload
+                          className="h-6 w-6 opacity-65"
+                          style={{ color: colors.primary }}
+                          aria-hidden="true"
+                        />
+                        <span className="text-xs font-medium" style={{ color: colors.text }}>
+                          {isUploadingImage
+                            ? 'Uploading image to S3...'
+                            : 'Click to select image from device'}
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {validImages.map((key, idx) => (
                           <div
-                            className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border"
-                            style={{
-                              borderColor: colors.border,
-                              backgroundColor: colors.backgroundAlt,
-                            }}
+                            key={`${key}-${idx}`}
+                            className="group relative overflow-hidden rounded-xl border bg-white"
+                            style={{ borderColor: colors.border }}
                           >
-                            {url.trim() ? (
+                            <div
+                              className="aspect-[4/3] w-full overflow-hidden"
+                              style={{ backgroundColor: colors.backgroundAlt }}
+                            >
                               <RecipeImage
-                                src={localPreviews[url.trim()] ?? url.trim()}
-                                alt={`Image ${idx + 1}`}
+                                src={localPreviews[key] ?? key}
+                                alt={`Recipe image ${idx + 1}`}
                                 className="h-full w-full object-cover"
                               />
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center">
-                                <ImageIcon
-                                  className="h-4 w-4 opacity-40"
-                                  style={{ color: colors.textMuted }}
-                                />
-                              </div>
-                            )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setImages((prev) => prev.filter((item) => item.trim() !== key))
+                              }
+                              aria-label="Remove image"
+                              className="absolute top-2 right-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#B84D3D] shadow-xs transition-colors hover:bg-[#FDECEC]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
                           </div>
-                          <input
-                            type="text"
-                            placeholder="S3 key (e.g. recipes/1/photo.jpg) or image URL"
-                            value={url}
-                            onChange={(e) => handleImageChange(idx, e.target.value)}
-                            className="flex-1 rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:border-[#173B2B]"
-                            style={{ borderColor: colors.border }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setImages((prev) =>
-                                prev.length > 1
-                                  ? prev.filter((_, i) => i !== idx)
-                                  : [''],
-                              )
-                            }
-                            aria-label="Remove image"
-                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#B84D3D] hover:bg-[#FDECEC]"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-
-                    <CommonButton
-                      variant="secondary"
-                      size="sm"
-                      leftIcon={<Plus className="h-3.5 w-3.5" />}
-                      onClick={() => setImages((prev) => [...prev, ''])}
-                    >
-                      Add Image Key / URL
-                    </CommonButton>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

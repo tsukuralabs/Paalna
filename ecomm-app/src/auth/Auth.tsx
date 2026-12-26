@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowLeft, ChefHat, ChevronDown, Star } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, ChefHat, ChevronDown, Star } from 'lucide-react'
 import authImg from '../assets/images/auth-img.png'
 import { CommonText } from '../components'
 import { JoinCommunityButton } from '../components/buttons/Buttons'
@@ -29,6 +29,25 @@ export default function Auth({
     const [mode, setMode] = useState<AuthMode>(initialMode)
     const [language, setLanguage] = useState(LANGUAGES[0])
     const [langOpen, setLangOpen] = useState(false)
+    const langMenuRef = useRef<HTMLDivElement | null>(null)
+
+    useEffect(() => {
+        if (!langOpen) return
+        const handleOutside = (e: MouseEvent) => {
+            if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+                setLangOpen(false)
+            }
+        }
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setLangOpen(false)
+        }
+        document.addEventListener('mousedown', handleOutside)
+        document.addEventListener('keydown', handleEscape)
+        return () => {
+            document.removeEventListener('mousedown', handleOutside)
+            document.removeEventListener('keydown', handleEscape)
+        }
+    }, [langOpen])
 
     const isLogin = mode === 'login'
 
@@ -203,40 +222,52 @@ export default function Auth({
 
                 {/* Bottom Language Selector */}
                 <footer className="flex w-full items-center justify-end">
-                    <div className="relative">
+                    <div ref={langMenuRef} className="relative">
                         <button
                             type="button"
                             onClick={() => setLangOpen((prev) => !prev)}
                             aria-expanded={langOpen}
-                            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#665F55] transition-colors hover:text-[#211F1A]"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E5D7C6] bg-[#FFFAF4] px-3 py-1.5 text-xs font-medium text-[#211F1A] shadow-[0_1px_2px_rgba(40,28,15,0.05)] transition-colors hover:border-[#CBB8A0] hover:bg-[#F7EBDD]/65"
                         >
                             <span>{language}</span>
-                            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            <ChevronDown
+                                className={`h-3.5 w-3.5 text-[#8A8175] transition-transform duration-150 ${langOpen ? 'rotate-180' : ''}`}
+                                aria-hidden="true"
+                            />
                         </button>
 
                         {langOpen && (
                             <ul
                                 role="listbox"
                                 aria-label="Select language"
-                                className="absolute right-0 bottom-7 z-20 min-w-[140px] rounded-lg border border-[#E5D7C6] bg-white py-1 shadow-md"
+                                className="absolute right-0 bottom-10 z-20 min-w-[160px] rounded-2xl border border-[#E5D7C6] bg-[#FFFAF4] p-1.5 shadow-[0_12px_32px_rgba(40,28,15,0.14)]"
                             >
-                                {LANGUAGES.map((lang) => (
-                                    <li key={lang}>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setLanguage(lang)
-                                                setLangOpen(false)
-                                            }}
-                                            className={`block w-full cursor-pointer px-3 py-1.5 text-left text-xs transition-colors hover:bg-[#F7EBDD] ${lang === language
-                                                ? 'font-semibold text-[#173B2B]'
-                                                : 'text-[#665F55]'
+                                {LANGUAGES.map((lang) => {
+                                    const isSelected = lang === language
+                                    return (
+                                        <li key={lang} role="presentation">
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                aria-selected={isSelected}
+                                                onClick={() => {
+                                                    setLanguage(lang)
+                                                    setLangOpen(false)
+                                                }}
+                                                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors ${
+                                                    isSelected
+                                                        ? 'bg-[#173B2B] font-medium text-[#FFF8EF]'
+                                                        : 'text-[#211F1A] hover:bg-[#F7EBDD]'
                                                 }`}
-                                        >
-                                            {lang}
-                                        </button>
-                                    </li>
-                                ))}
+                                            >
+                                                <span>{lang}</span>
+                                                {isSelected && (
+                                                    <Check className="h-3.5 w-3.5 text-[#D9BD7A]" aria-hidden="true" />
+                                                )}
+                                            </button>
+                                        </li>
+                                    )
+                                })}
                             </ul>
                         )}
                     </div>
