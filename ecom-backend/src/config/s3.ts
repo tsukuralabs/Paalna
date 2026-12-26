@@ -32,21 +32,48 @@ export const getS3Client = (): S3Client => {
     throw new ErrorHandler(500, "AWS_REGION is not configured.");
   }
 
+  const rawAccessKey = process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY;
+  const rawSecretKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_KEY;
+
+  const hasValidStaticCreds =
+    !isPlaceholderCredential(rawAccessKey) &&
+    !isPlaceholderCredential(rawSecretKey);
+
+  if (cachedClient && cachedRegion === region && hasValidStaticCreds) {
+    return cachedClient;
+  }
+
+  if (hasValidStaticCreds) {
+    const accessKeyId = rawAccessKey!.trim();
+    const secretAccessKey = rawSecretKey!.trim();
+    const sessionToken = process.env.AWS_SESSION_TOKEN?.trim();
+
+    cachedRegion = region;
+    cachedClient = new S3Client({
+      region,
+      followRegionRedirects: true,
+      credentials: sessionToken
+        ? { accessKeyId, secretAccessKey, sessionToken }
+        : { accessKeyId, secretAccessKey },
+    });
+
+    return cachedClient;
+  }
+
   if (cachedClient && cachedRegion === region) {
     return cachedClient;
   }
 
   // Ensure empty or placeholder env credentials never block EC2 IAM role resolution
-  if (
-    isPlaceholderCredential(process.env.AWS_ACCESS_KEY_ID) ||
-    isPlaceholderCredential(process.env.AWS_SECRET_ACCESS_KEY)
-  ) {
+  if (isPlaceholderCredential(process.env.AWS_ACCESS_KEY_ID)) {
     delete process.env.AWS_ACCESS_KEY_ID;
+  }
+  if (isPlaceholderCredential(process.env.AWS_SECRET_ACCESS_KEY)) {
     delete process.env.AWS_SECRET_ACCESS_KEY;
   }
 
   cachedRegion = region;
-  cachedClient = new S3Client({ region });
+  cachedClient = new S3Client({ region, followRegionRedirects: true });
 
   return cachedClient;
 };
